@@ -156,28 +156,28 @@ const Course = ((vn1, vn2, h2U) => {
   // len=确定性段长（覆盖旧 pace/sec/rng 长度模型），hwSet=绝对 authored 走廊半宽（在所有 hw 缩放与 hwMin 之后赋值；仅四窄峰 S11/S16/S21/S22=15）。
   // U:1 保留给 gully 雪槽（headSeg/st.U 的 wind>0.6 大弯分支）。旧 bias/enc/shape 字段的读取器与 FREE_CURVE 值保留，§3 未给这些 authored 值故新行不填。
   const ROUTE = [
-    { type: 'bowl', len: 300, wind: 0.244, lam: 700, hwSet: 30, bankK: 0.48, kind: '起步跑道' },             // S1 0-300 R 开阔起步
-    { type: 'ridge', len: 200, wind: 0.419, lam: 400, hwSet: 20, bankK: 0.75, kind: 'R150流畅弯' },          // S2 300-500 F
-    { type: 'corridor', len: 300, wind: 0.803, lam: 290, hwSet: 18, bankK: 1.50, kind: 'R58连续弯' },        // S3 500-800 B 教学刹车
-    { type: 'glade', len: 200, wind: 0.244, lam: 200, hwSet: 20, bankK: 1.10, kind: 'R130小摆' },            // S4 800-1000 F
-    { type: 'rollers', len: 250, wind: 0.262, lam: 500, hwSet: 26, bankK: 0.39, kind: 'R300跑道' },          // S5 1000-1250 R 氮气
-    { type: 'steeps', len: 300, wind: 0.803, lam: 300, hwSet: 18, bankK: 1.30, kind: 'R60陡坡刹车' },        // S6 1250-1550 B
-    { type: 'kickers', len: 250, wind: 0.314, lam: 500, hwSet: 26, bankK: 0.36, kind: 'J1跳台跑道' },        // S7 1550-1800 J1
-    { type: 'gully', U: 1, len: 400, wind: 0.803, lam: 260, hwSet: 18, bankK: 0.91, kind: 'R52雪槽连续弯' }, // S8 1800-2200 B 3 Apex
-    { type: 'ridge', len: 150, wind: 0.262, lam: 300, hwSet: 22, bankK: 0.75, kind: 'R180缓冲' },             // S9 2200-2350 F
-    { type: 'rollers', len: 250, wind: 0.087, lam: 900, hwSet: 26, bankK: 0.39, kind: '直线跑道' },           // S10 2350-2600 R 氮气峰速
-    { type: 'corridor', len: 300, wind: 1.082, lam: 300, hwSet: 15, bankK: 1.84, kind: 'R44连续弯窄峰' },    // S11 2600-2900 B 重刹 窄15
-    { type: 'glade', len: 350, wind: 0.611, lam: 350, hwSet: 20, bankK: 1.10, kind: 'R90长弯漂移' },        // S12 2900-3250 F 漂移秀场
-    { type: 'kickers', len: 250, wind: 0.314, lam: 500, hwSet: 26, bankK: 0.36, kind: 'J2跳台跑道' },        // S13 3250-3500 J2
-    { type: 'gully', U: 1, len: 300, wind: 0.873, lam: 300, hwSet: 18, bankK: 0.91, kind: 'R55雪槽连续弯' },  // S14 3500-3800 B
-    { type: 'ridge', len: 250, wind: 0.227, lam: 250, hwSet: 22, bankK: 0.75, kind: 'R180缓冲' },             // S15 3800-4050 F
-    { type: 'corridor', len: 300, wind: 1.134, lam: 300, hwSet: 15, bankK: 1.84, kind: 'R42连续弯窄峰' },    // S16 4050-4350 B 第三峰 窄15
-    { type: 'rollers', len: 300, wind: 0.314, lam: 600, hwSet: 26, bankK: 0.39, kind: 'R300跑道' },          // S17 4350-4650 R 氮气
-    { type: 'glade', len: 300, wind: 0.471, lam: 300, hwSet: 20, bankK: 1.10, kind: 'R100流畅' },           // S18 4650-4950 F
-    { type: 'kickers', len: 300, wind: 0.314, lam: 500, hwSet: 26, bankK: 0.36, kind: 'J3跳台跑道' },        // S19 4950-5250 J3
-    { type: 'steeps', len: 250, wind: 0.768, lam: 250, hwSet: 18, bankK: 1.30, kind: 'R52陡坡' },            // S20 5250-5500 B
-    { type: 'gully', U: 1, len: 250, wind: 0.908, lam: 250, hwSet: 15, bankK: 1.12, kind: 'R44雪槽窄峰' },   // S21 5500-5750 B 窄15
-    { type: 'corridor', len: 250, wind: 1.047, lam: 250, hwSet: 15, bankK: 1.84, kind: 'R38终峰冲线' },      // S22 5750-6000 B 终峰 窄15
+    { type: 'bowl', len: 300, wind: 0.099, lam: 700, hwSet: 30, bankK: 0.48, kind: '起步跑道' },             // S1 0-300 R 开阔起步
+    { type: 'ridge', len: 200, wind: 0.232, lam: 400, hwSet: 20, bankK: 0.75, kind: 'R150流畅弯' },          // S2 300-500 F
+    { type: 'corridor', len: 300, wind: 0.663, lam: 290, hwSet: 18, bankK: 1.50, kind: 'R58连续弯' },        // S3 500-800 B 教学刹车
+    { type: 'glade', len: 200, wind: 0.164, lam: 200, hwSet: 20, bankK: 1.10, kind: 'R130小摆' },            // S4 800-1000 F
+    { type: 'rollers', len: 250, wind: 0.148, lam: 500, hwSet: 26, bankK: 0.39, kind: 'R300跑道' },          // S5 1000-1250 R 氮气
+    { type: 'steeps', len: 300, wind: 0.658, lam: 300, hwSet: 18, bankK: 1.30, kind: 'R60陡坡刹车' },        // S6 1250-1550 B
+    { type: 'kickers', len: 250, wind: 0.159, lam: 500, hwSet: 26, bankK: 0.36, kind: 'J1跳台跑道' },        // S7 1550-1800 J1
+    { type: 'gully', U: 1, len: 400, wind: 0.646, lam: 260, hwSet: 18, bankK: 0.91, kind: 'R52雪槽连续弯' }, // S8 1800-2200 B 3 Apex
+    { type: 'ridge', len: 150, wind: 0.154, lam: 300, hwSet: 22, bankK: 0.75, kind: 'R180缓冲' },             // S9 2200-2350 F
+    { type: 'rollers', len: 250, wind: 0.014, lam: 900, hwSet: 26, bankK: 0.39, kind: '直线跑道' },           // S10 2350-2600 R 氮气峰速
+    { type: 'corridor', len: 300, wind: 0.909, lam: 300, hwSet: 15, bankK: 1.84, kind: 'R44连续弯窄峰' },    // S11 2600-2900 B 重刹 窄15
+    { type: 'glade', len: 350, wind: 0.497, lam: 350, hwSet: 20, bankK: 1.10, kind: 'R90长弯漂移' },        // S12 2900-3250 F 漂移秀场
+    { type: 'kickers', len: 250, wind: 0.194, lam: 500, hwSet: 26, bankK: 0.36, kind: 'J2跳台跑道' },        // S13 3250-3500 J2
+    { type: 'gully', U: 1, len: 300, wind: 0.705, lam: 300, hwSet: 18, bankK: 0.91, kind: 'R55雪槽连续弯' },  // S14 3500-3800 B
+    { type: 'ridge', len: 250, wind: 0.161, lam: 250, hwSet: 22, bankK: 0.75, kind: 'R180缓冲' },             // S15 3800-4050 F
+    { type: 'corridor', len: 300, wind: 0.820, lam: 300, hwSet: 15, bankK: 1.84, kind: 'R42连续弯窄峰' },    // S16 4050-4350 B 第三峰 窄15
+    { type: 'rollers', len: 300, wind: 0.206, lam: 600, hwSet: 26, bankK: 0.39, kind: 'R300跑道' },          // S17 4350-4650 R 氮气
+    { type: 'glade', len: 300, wind: 0.358, lam: 300, hwSet: 20, bankK: 1.10, kind: 'R100流畅' },           // S18 4650-4950 F
+    { type: 'kickers', len: 300, wind: 0.209, lam: 500, hwSet: 26, bankK: 0.36, kind: 'J3跳台跑道' },        // S19 4950-5250 J3
+    { type: 'steeps', len: 250, wind: 0.586, lam: 250, hwSet: 18, bankK: 1.30, kind: 'R52陡坡' },            // S20 5250-5500 B
+    { type: 'gully', U: 1, len: 250, wind: 0.705, lam: 250, hwSet: 15, bankK: 1.12, kind: 'R44雪槽窄峰' },   // S21 5500-5750 B 窄15
+    { type: 'corridor', len: 250, wind: 0.834, lam: 250, hwSet: 15, bankK: 1.84, kind: 'R38终峰冲线' },      // S22 5750-6000 B 终峰 窄15
   ];
   // [car] BUG-08：作者路线（ROUTE 全部行，现 22 段/约 6 km）之后的无尽自由段（ROUTE.length 之后）按段落类型赋予程序化弯道曲线，
   // 消除原版 st===null 退化为 headFree（R=555..1570 m、数公里笔直公路）的问题；不触碰 ROUTE 段与 38 旗门
