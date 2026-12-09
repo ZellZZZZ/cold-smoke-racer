@@ -4,3 +4,4 @@ dist/
 .DS_Store
 Thumbs.db
 snow-racer-single.html
+.commandcode/
