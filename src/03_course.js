@@ -194,6 +194,25 @@ const Course = ((vn1, vn2, h2U) => {
     kickers:  { wind: 0.42, lam: 480, hwMin: 22, bankK: 0.45, kind: '飞坡长弯' },
   };
   C.ROUTE = ROUTE;
+  // [car][fork 阶段3 分叉—汇合] 方向一单站验证：仅 J2/S13（idx12，s3250-3500 kickers，hwSet26→三线物理走廊31）。
+  // 把 jumpZones 既有 S/M/L 三线跳台（u≈-15/0/+15）推广为「有独立门线的分支」：分流口 startS 起、汇合口 mergeAt 止，
+  // 汇合后共享主道门（mergeAt 后第一个主道门 = #22 s3540）。纯静态 authored、确定性：不读 tdiff/ringdiff/TERR_LV，
+  // 不接难度缩放，不参与段生成/RNG（jrng/rng/trng 调用次数顺序不变），不改主道 38 门门位与判定、不改主道长度 6000、不碰窄峰。
+  // off=分支中心线相对主道偏移，w=分支走廊半宽，kind=路线性格；branches[].gates 为分支自己的门（绝对 s，u 取 clear 校验后的干净位）；
+  // mainGateS 表示该分支沿用主道既有门（M 中线 = J2 落地门 #21 s3400），只引用不复制、不新增第 39 门。
+  // island 仅为 authored 分隔描述，本阶段不接地形/渲染（不改 shader/美术）；实际选线/漏门判定/观感需浏览器，见 RG.forkCheck 与提交说明。
+  const CAR_FORKS = [
+    {
+      id: 'J2', seg: 12, startS: 3290, mergeAt: 3500,
+      island: { kind: 'openSnowBetweenJumpLanes', between: [['S', 'M'], ['M', 'L']], wired: false, note: '既有 jumpZones 三线跳台间的开阔雪面；本阶段只 authored 数据，不做岛/梁地形与美术' },
+      branches: [
+        { key: 'S', off: -15, w: 5.5, kind: 'rhythmAir', gates: [ { s: 3345, u: -12.5, role: 'branchGate' } ] },
+        { key: 'M', off: 0, w: 8.0, kind: 'flow', main: true, gates: [ { mainGateS: 3400, role: 'landing' } ] },
+        { key: 'L', off: 15, w: 7.4, kind: 'bigAir', gates: [ { s: 3340, u: 10, role: 'branchGate' } ] },
+      ],
+    },
+  ];
+  C.CAR_FORKS = CAR_FORKS;
   function routeType() { const st = ROUTE[C.segs.length]; dealt.push(st.type); hand = []; return st.type; }
   // which way the run heads at s (rad off straight down the mountain, + toward +x), for the designed mountain: a slow wander of its own, and on
   // a station the S bends / sweepers / hairpin switchbacks it asks for, or the turn toward the city.

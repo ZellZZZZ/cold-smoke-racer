@@ -454,6 +454,131 @@ const Rings = (() => {
     return null;
   }
   RG.sightOK = sightOK; RG.sightStat = { tried: 0, moved: 0, failed: 0 };
+  // [car][fork 阶段3] 分叉—汇合静态可达校验（只读）：对 authored fork（Course.CAR_FORKS）逐条分支跑
+  // 分流视线 sightOK、门/走廊 clear（无死路）、门间与回共享主道门的 reachOK。不生成/不改任何门、不接难度缩放、
+  // 不读 tdiff/ringdiff/TERR_LV。分支门在物理走廊半宽（hw-r-pad）内校验，区别于主道门的 carLim 判定夹取——
+  // 后者是主道居中门线判定，保持不变。返回结构化结果供探针与后续运行时选线；实际滑行/漏门判定/观感需浏览器。
+  function forkCheck(fork) {
+    const R = x => Math.round(x * 100) / 100;
+    const out = { id: fork.id, seg: fork.seg, startS: fork.startS, mergeAt: fork.mergeAt, island: fork.island || null, anchors: {}, split: null, branches: [], error: null };
+    try {
+      const plan = RG.carPlan();
+      const rings = (plan && plan.rings) || [];
+      const lineU = s => (L.cp && L.cp.line) ? lineUAt(L.cp.line, s) : 0;
+      const cAt = s => Course.at(s, pc);
+      const before = rings.filter(q => q.s <= fork.startS + 0.5).sort((a, b) => b.s - a.s)[0] || null;
+      const sharedAfter = rings.filter(q => q.s >= fork.mergeAt - 0.5).sort((a, b) => a.s - b.s)[0] || null;
+      const inFork = rings.filter(q => q.s > fork.startS + 0.5 && q.s < fork.mergeAt - 0.5);
+      out.anchors = {
+        before: before ? { i: rings.indexOf(before) + 1, s: R(before.s), u: R(before.u), role: before.role } : null,
+        sharedAfter: sharedAfter ? { i: rings.indexOf(sharedAfter) + 1, s: R(sharedAfter.s), u: R(sharedAfter.u), role: sharedAfter.role } : null,
+        mainInFork: inFork.map(q => ({ i: rings.indexOf(q) + 1, s: R(q.s), u: R(q.u), role: q.role })),
+      };
+      const splitU = lineU(fork.startS);
+      const P = before ? { x: cAt(before.s).cx + before.u, s: before.s } : { x: cAt(fork.startS - 30).cx + lineU(fork.startS - 30), s: fork.startS - 30 };
+      const Cq = { x: cAt(fork.startS).cx + splitU, s: fork.startS };
+      out.split = { s: fork.startS, u: R(splitU) };
+      // 分支物理走廊 clear：门半宽 r 与主道相同（CAR_GATE_W_FRAC），lim 用物理 hw 留门余量（三线跳台走廊 hw31），不是主道 carLim 判定夹取。
+      const clearFit = (s, u) => {
+        const c = cAt(s), hw = c.hw || 14, r = carGateHalfWAt(c), lim = Math.max(0, hw - r - CAR_SWAY_PAD);
+        let uu = null; try { uu = clear(s, u, hw, lim); } catch (e) { uu = null; }
+        return { s: R(s), u: R(u), uu: uu == null ? null : R(uu), hw: R(hw), lim: R(lim), r: R(r), ok: uu != null, nudge: uu == null ? null : R(uu - u), exact: uu != null && Math.abs(uu - u) < 0.01 };
+      };
+      const reach = (a, b) => {
+        let ok = false; try { ok = reachOK(a.s, a.u, b.s, b.u); } catch (e) { ok = false; }
+        const ds = b.s - a.s, t = ds / 52, budget = 3.5 * t * t;
+        return { ok, ds: R(ds), du: R(b.u - a.u), need: R(Math.abs(b.u - a.u)), budget: R(budget), t: R(t) };
+      };
+      const sight = (gate, r) => {
+        let ok = false, why = '';
+        try { ok = sightOK(P, Cq, { x: cAt(gate.s).cx + gate.u, s: gate.s, r: r || 8.1 }); why = RG.sightWhy || ''; } catch (e) { why = 'THREW ' + (e && e.message); }
+        return { ok, why };
+      };
+      for (const br of fork.branches) {
+        const B = { key: br.key, off: br.off, w: br.w, kind: br.kind, main: !!br.main, nGates: 0, sRange: null, gates: [], entry: null, links: [], deadEnd: null, merge: null, pass: false, skipReason: null };
+        try {
+          const gs = (br.gates || []).map(g => {
+            if (g.mainGateS != null) {
+              const q = rings.find(q => Math.abs(q.s - g.mainGateS) < 1) || rings.filter(q => q.role === 'landing').sort((a, b) => Math.abs(a.s - g.mainGateS) - Math.abs(b.s - g.mainGateS))[0];
+              return q ? { s: q.s, u: q.u, role: q.role, mainRef: true, refI: rings.indexOf(q) + 1, r: q.r } : null;
+            }
+            return { s: g.s, u: g.u, role: g.role || 'branchGate', mainRef: false, refI: null, r: carGateHalfWAt(cAt(g.s)) };
+          }).filter(Boolean);
+          B.nGates = gs.length;
+          B.sRange = gs.length ? [R(gs[0].s), R(gs[gs.length - 1].s)] : null;
+          let prev = before ? { s: before.s, u: before.u } : { s: fork.startS, u: splitU };
+          let allGateClear = true, allReach = true, firstSight = null;
+          gs.forEach((g, idx) => {
+            const clr = g.mainRef ? { s: R(g.s), u: R(g.u), uu: R(g.u), hw: R(cAt(g.s).hw), lim: null, r: R(g.r), ok: true, nudge: 0, exact: true, mainRef: true } : clearFit(g.s, g.u);
+            if (!clr.ok) allGateClear = false;   // 生产语义：clear 返回非空 uu 即有干净门位（uu 是最近干净位）；只有 null 才是死路。exact/nudge 仅作透明报告。
+            const eu = (clr.uu != null ? clr.uu : g.u);   // 实际门位 = clear 适配后位置；authored u 是设计意图，确定性几何/marker 树可向内 nudge（不读 tdiff/ringdiff）。
+            g.eu = eu;
+            const rch = reach(prev, { s: g.s, u: eu });
+            if (idx === 0) {
+              const st = sight({ s: g.s, u: eu }, g.r); firstSight = st;
+              B.entry = { from: { s: prev.s, u: R(prev.u) }, to: { s: g.s, u: R(eu) }, authoredU: R(g.u), reach: rch, sight: st, clear: clr };
+              if (!rch.ok || !st.ok) allReach = false;
+            } else {
+              B.links.push({ from: { s: prev.s, u: R(prev.u) }, to: { s: g.s, u: R(eu) }, reach: rch, clear: clr });
+              if (!rch.ok) allReach = false;
+            }
+            B.gates.push({ s: R(g.s), u: R(eu), authoredU: R(g.u), role: g.role, mainRef: !!g.mainRef, refI: g.refI, nudge: clr.nudge, exact: clr.exact, clear: clr, reachFromPrev: rch });
+            prev = { s: g.s, u: eu };
+          });
+          // 分支内无死路：沿跳台段已成形的分支走廊（off）从 feature 入口到分支门采样 clear，非空即有干净通路（marker/边树会把中心向内 nudged）。
+          const samples = [];
+          const firstG = gs[0], lastG = gs[gs.length - 1];
+          if (firstG) {
+            const a = firstG.s - 45, b = firstG.s;
+            for (let s = a; s <= b; s += 10) {
+              const u = br.main ? lineU(s) : br.off;
+              const cf = clearFit(s, u);
+              samples.push({ s: R(s), u: R(u), uu: cf.uu, ok: cf.ok, nudge: cf.nudge });
+            }
+          }
+          const deadAll = samples.length > 0 && samples.every(x => x.ok);
+          B.deadEnd = { sampled: samples.length, allClear: deadAll, samples };
+          // 汇合：末门 -> 汇合口主道中心线（reachMergeAt）与汇合后第一个共享主道门（reachShared，正式「并回主道」）。
+          const mergeAtU = lineU(fork.mergeAt);
+          const lastU = lastG ? (lastG.eu != null ? lastG.eu : lastG.u) : 0;
+          const toMergeAt = lastG ? reach({ s: lastG.s, u: lastU }, { s: fork.mergeAt, u: mergeAtU }) : null;
+          const toShared = (lastG && sharedAfter) ? reach({ s: lastG.s, u: lastU }, { s: sharedAfter.s, u: sharedAfter.u }) : null;
+          const retClear = [];
+          let retAll = true;
+          if (lastG && sharedAfter) {
+            for (const f of [0.33, 0.66]) {
+              const s = lastG.s + (sharedAfter.s - lastG.s) * f;
+              const u = lastU + (sharedAfter.u - lastU) * f;
+              const cf = clearFit(s, u);
+              retClear.push({ s: R(s), u: R(u), uu: cf.uu, ok: cf.ok, nudge: cf.nudge });
+              if (!cf.ok) retAll = false;
+            }
+          }
+          B.merge = {
+            mergeAt: fork.mergeAt, mergeAtU: R(mergeAtU), toMergeAt,
+            sharedGate: sharedAfter ? { i: sharedAfter.i, s: sharedAfter.s, u: sharedAfter.u, role: sharedAfter.role } : null,
+            toShared, retClear, reachMergeAt: toMergeAt ? toMergeAt.ok : false, reachShared: toShared ? toShared.ok : false, retClearAll: retAll,
+          };
+          const sightOk = firstSight ? firstSight.ok : true;
+          B.pass = !!(gs.length && allGateClear && allReach && sightOk && deadAll && B.merge.reachShared && retAll);
+          if (!B.pass) {
+            const reasons = [];
+            if (!gs.length) reasons.push('no-gates');
+            if (!allGateClear) reasons.push('gate-clear-null');
+            if (!deadAll) reasons.push('deadend-clear-null');
+            if (!sightOk) reasons.push('split-sight-blocked');
+            if (B.entry && !B.entry.reach.ok) reasons.push('entry-reach-fail');
+            if (!B.merge.reachShared) reasons.push('merge-reach-shared-fail');
+            if (!retAll) reasons.push('merge-return-clear-null');
+            B.skipReason = reasons.join(',') || 'unknown';
+          }
+        } catch (e) { B.pass = false; B.skipReason = 'THREW ' + (e && e.message); }
+        out.branches.push(B);
+      }
+    } catch (e) { out.error = (e && e.stack) ? e.stack : String(e); }
+    return out;
+  }
+  RG.forkCheck = forkCheck;
   // Every ring floats: the snow under any part of its lower half stays at least GAP below it (ground rings and air rings alike).
   const GAP = 0.9;          // (用户 20:47 UTC: 离地再高一点; was 0.35)
   function floatY(x, s, r, y, yaw = 0) {
