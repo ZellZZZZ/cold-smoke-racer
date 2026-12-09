@@ -156,6 +156,20 @@ const Rings = (() => {
   const carGateHalfW = () => carGateHalfWAt(null);
   RG.gateHalfW = r => (r && r.fin) ? (r.r || 7.0) : (carMode() ? ((r && r.r) || carGateHalfW()) : ((r && r.r) || 2.5));
   RG.carGateHalfWAt = carGateHalfWAt;
+  // ---- authored 38 门 cue（docs/AGY-TRACK-DESIGN.md §4 表，s/role/所属段 1-based）----
+  // role: 'apex' 弯心门（动态曲率吸附）、'straight' 跑道/刹车/流畅门（authored 补缺）、'landing' 跳台落地门（authored 补缺）。
+  // 这是吸附/补缺提示，不是门位硬编码：apex 门的实际 s/u 以动态检出的曲率峰为准（±40m 内），cue 只给目标 s 与 role。
+  const CAR_GATE_CUES = [
+    [150, 'straight', 1], [400, 'apex', 2], [572, 'apex', 3], [717, 'apex', 3],
+    [850, 'apex', 4], [950, 'apex', 4], [1125, 'apex', 5], [1325, 'apex', 6], [1475, 'apex', 6],
+    [1710, 'landing', 7], [1865, 'apex', 8], [1995, 'apex', 8], [2125, 'apex', 8], [2275, 'apex', 9],
+    [2430, 'straight', 10], [2530, 'straight', 10], [2675, 'apex', 11], [2825, 'apex', 11],
+    [2988, 'apex', 12], [3163, 'apex', 12], [3400, 'landing', 13], [3575, 'apex', 14], [3725, 'apex', 14],
+    [3863, 'apex', 15], [3988, 'apex', 15], [4125, 'apex', 16], [4275, 'apex', 16],
+    [4420, 'straight', 17], [4580, 'straight', 17], [4725, 'apex', 18], [4875, 'apex', 18],
+    [5120, 'landing', 19], [5312, 'apex', 20], [5437, 'apex', 20], [5562, 'apex', 21], [5687, 'apex', 21],
+    [5812, 'apex', 22], [5937, 'apex', 22],
+  ].map(([s, role, seg]) => ({ s, role, seg }));
   // 最小曲率走线：在走廊 ±B 内求 Σ κ² 最小的路径（x = cx(s) + ux(s)，z = -s，s 单调），κ = x''/(1+x'²)^1.5。
   // 约束 B = 走廊半宽 − 0.15 − 0.5×门半宽（走廊里要留得下门）；极小的 λ 正则让直道回到中线。
   // 投影 SOR 求解（带约束的二次规划），斜率权重外层迭代 3 次。返回 { s0, ds, u:[x 向偏移] }
@@ -234,62 +248,53 @@ const Rings = (() => {
       const uN = cl(lineUAt(ln, s) * cosT, -maxN, maxN);
       return { s, u: uN / cosT, uNorm: uN, r: rG, tag: Math.round(rG * 2) + ' 米', role, dir: dir || 0 };
     };
+    // ---- cue 吸附 + 补缺：动态曲率峰是几何真源，CAR_GATE_CUES 只给目标 s/role ----
+    const APEX_WIN = 40, APEX_K_MIN = 0.0055;   // §4 规则6 ±40m 吸附；真弯曲率下限（R≤~180m），低于此视为近直道，不硬插 apex
+    const peakInWindow = cs => {
+      let best = null;
+      for (const q of kap) {
+        if (q.s < cs - APEX_WIN || q.s > cs + APEX_WIN) continue;
+        if (q.segType === 'kickers' || q.segType === 'bowl') continue;   // 跳台段走落地门、起步 bowl 走跑道门，无 apex
+        if (q.a < APEX_K_MIN) continue;
+        if (!best || q.a > best.a) best = q;
+      }
+      return best;
+    };
     const gates = [];
-    // 起点大坡预热门：第一个门在正前方（u=0）
-    gates.push(mkGate(190, 0, 'straight', 0));
-    gates.push(mkGate(420, 0, 'straight', 0));
-    // 每个弯道放置「弯心 Apex（内侧）+ 出弯 Exit（外侧顺出）」成对旗门
-    // 按局部曲率 |k| 线性缩放横向偏移，避免缓弯也饱和撞顶贴死路边（同时保持左右对称与 100% 跨中线视线）
-    for (let i = 0; i < corners.length; i++) {
-      const pk = corners[i], nx = corners[i + 1];
-      const sgn = pk.k > 0 ? 1 : -1;
-      gates.push(mkGate(pk.s, 0, 'apex', sgn));
-      // 沿道路弧长向前走 ~60 m 找自然出弯点，且与下个弯心留足制动距离
-      let sX = pk.s, arc = 0;
-      const sXMax = Math.min(sE - 80, nx ? nx.s - 72 : sE - 80);
-      while (arc < 60 && sX + 2 <= sXMax) {
-        sX += 2;
-        arc += 2 / Math.max(0.28, Course.at(sX, pc).cosT || 1);
+    const cueStats = { snapped: 0, authored: 0, downgraded: [], landing: 0, runway: 0, dev: [], minGap: null, maxGap: null, violations: [] };
+    const usedPeak = new Set();
+    for (const cue of CAR_GATE_CUES) {
+      let gate = null;
+      if (cue.role === 'landing') { gate = mkGate(cue.s, 0, 'landing', 0); cueStats.landing++; cueStats.authored++; }
+      else if (cue.role === 'straight') { gate = mkGate(cue.s, 0, 'straight', 0); cueStats.runway++; cueStats.authored++; }
+      else {
+        const pk = peakInWindow(cue.s);
+        if (pk && !usedPeak.has(pk.s)) {
+          usedPeak.add(pk.s);
+          gate = mkGate(pk.s, 0, 'apex', pk.k > 0 ? 1 : -1);   // 门位用实测峰 s/u（几何真源），cue 只做吸附
+          gate.cueS = cue.s; gate.dev = Math.round(Math.abs(pk.s - cue.s) * 10) / 10;
+          cueStats.snapped++; cueStats.dev.push(gate.dev);
+        } else {
+          // ±40m 内无足够曲率真峰（近直道/相位谷/检测器末端截断）：不硬插 apex 凑数，按 authored 门位放 straight 并记录降级
+          gate = mkGate(cue.s, 0, 'straight', 0);
+          gate.cueS = cue.s; gate.dev = null;
+          cueStats.downgraded.push(cue.s); cueStats.runway++;
+        }
       }
-      if (sX - pk.s >= 24) {
-        gates.push(mkGate(sX, 0, 'exit', -sgn));
-      }
-    }
-    // 起伏段（rollers）坡顶飞坡门
-    const rSeg = (Course.segs || []).find(g => g.type === 'rollers' && g.s0 < sE - 100);
-    if (rSeg) {
-      const cands = [];
-      for (let s = rSeg.s0 + 70; s <= Math.min(sE - 90, rSeg.s0 + rSeg.len - 60); s += 4) {
-        cands.push({ s, h: hump(s) });
-      }
-      cands.sort((a, b) => a.h - b.h);
-      const picked = [];
-      for (const q of cands) {
-        if (picked.every(p => Math.abs(p.s - q.s) >= 130)) picked.push(q);
-        if (picked.length >= 2) break;
-      }
-      picked.sort((a, b) => a.s - b.s);
-      for (let i = 0; i < picked.length; i++) {
-        if (gates.length < 38) gates.push(mkGate(picked[i].s + 6, (i % 2 === 0 ? -1 : 1) * 1.6, 'crest', 0));
-      }
+      if (gate) { gate.seg = cue.seg; gates.push(gate); }
     }
     gates.sort((a, b) => a.s - b.s);
-    // 补足到 38 门（仅在非跳台长直道空隙插入，保持节奏连贯）
-    let guard = 0;
-    while (gates.length < 38 && guard++ < 20) {
-      let bestGap = 0, bestS = -1;
-      for (let i = 0; i < gates.length - 1; i++) {
-        const mid = (gates[i].s + gates[i + 1].s) * 0.5;
-        const sg = Course.segAt(mid);
-        if (sg && sg.type === 'kickers') continue;
-        const g = gates[i + 1].s - gates[i].s;
-        if (g > bestGap) { bestGap = g; bestS = mid; }
-      }
-      if (bestS < 0 || bestGap < 90) break;
-      gates.push(mkGate(bestS, 0, 'straight', 0));
-      gates.sort((a, b) => a.s - b.s);
+    // 收尾：n=38 由 38 行 cue 逐行构造保证；设计间距目标 100-250m。apex 门锚在实测峰上，
+    // 不为凑间距把它们搬离真峰（铁律）；这里只量测记录越界，authored 跑道/落地门本就按 §4 的 100-250 表排布。
+    for (let i = 1; i < gates.length; i++) {
+      const g = gates[i].s - gates[i - 1].s;
+      if (cueStats.minGap === null || g < cueStats.minGap) cueStats.minGap = g;
+      if (cueStats.maxGap === null || g > cueStats.maxGap) cueStats.maxGap = g;
+      if (g < 100 || g > 250) cueStats.violations.push({ i, s0: Math.round(gates[i - 1].s), s1: Math.round(gates[i].s), gap: Math.round(g), r0: gates[i - 1].role, r1: gates[i].role });
     }
-    L.cp = { sE, seed: Course.seed, rings: gates, corners: corners.length, line: ln };
+    cueStats.minGap = cueStats.minGap != null ? Math.round(cueStats.minGap * 10) / 10 : null;
+    cueStats.maxGap = cueStats.maxGap != null ? Math.round(cueStats.maxGap * 10) / 10 : null;
+    L.cp = { sE, seed: Course.seed, rings: gates, corners: corners.length, line: ln, cueStats };
     return L.cp;
   }
   RG.carPlan = () => carMode() && L.id === 'a' ? carRoutePlan() : null;

@@ -329,7 +329,7 @@ const Course = ((vn1, vn2, h2U) => {
     for (let i = 0; i < n; i++) {
       const f = JS.S(r), ds = i * (11 + 2 * r()) * k, du = (r() - 0.5) * 1.2;
       f.len *= k; f.h *= k;
-      if (!(C.route && !zone)) addFeat(Object.assign({ s: s + ds, u: u + du, kind: 'kicker', sz: 'S', zone, last: i === n - 1 }, f));
+      if (!(C.route && !zone)) addRouteFeat(seg, Object.assign({ s: s + ds, u: u + du, kind: 'kicker', sz: 'S', zone, last: i === n - 1 }, f), 12);
     }
   }
   // a kicker run: three flow lanes (14 m apart) built for chaining consecutive jumps (2026-11-26):
@@ -338,8 +338,10 @@ const Course = ((vn1, vn2, h2U) => {
   //   L lane (big side): continuous flow line of big kickers ~92 m lip-to-lip (big air -> ~2 s run-in -> next big lip).
   // Staggered down the hill with open snow between lanes so riders can chain a lane non-stop or cruise past cleanly.
   function jumpZones(seg, len) {
-    if (C.route && seg.idx === 4) {
-      // [car] 赛车速度（33–44 m/s）重标定的 Seg 4 三线跳台群：全部位于 ±13.5 m 合法走廊内，
+    // 数据驱动触发（旧写死 seg.idx===4 在 22 段新表下 idx4=S5 rollers 已失效）：authored ROUTE 行给
+    // jumpLayout:'carThreeLane' 才启用赛车标定三线 merge；当前 J1/J2/J3（S7/S13/S19）走下方 type 驱动的通用三线。
+    if (C.route && seg.st && seg.st.jumpLayout === 'carThreeLane') {
+      // [car] 赛车速度（33–44 m/s）重标定的三线跳台群：全部位于 ±13.5 m 合法走廊内，
       // 采用严格凹面起跳（t^1.5，杜绝提前起飞）+ 抛物线贴合顺坡着陆面（pj，120–155 km/h 全速段法向冲击 < 2.4 m/s），
       // 唇间距 M=104 m / L=134 m，末台唇距 Seg 5 发夹留足 >120 m 缓冲直道
       const endBuf = seg.s0 + len - 115;
@@ -375,33 +377,29 @@ const Course = ((vn1, vn2, h2U) => {
       }
       if (sM + 45 < end) {
         const f = JS.M(r);
-        addFeat(Object.assign({ s: sM, u: uM + (r() - 0.5) * 2.2, kind: 'kicker', sz: 'M', zone }, f));
+        addRouteFeat(seg, Object.assign({ s: sM, u: uM + (r() - 0.5) * 2.2, kind: 'kicker', sz: 'M', zone }, f), 12);
         sM += 62 + 8 * r();
       }
       if (sL + 60 < end) {
         const f = JS.L(r);
-        addFeat(Object.assign({ s: sL, u: uL + (r() - 0.5) * 2.0, kind: 'kicker', sz: 'L', zone }, f));
+        addRouteFeat(seg, Object.assign({ s: sL, u: uL + (r() - 0.5) * 2.0, kind: 'kicker', sz: 'L', zone }, f), 12);
         sL += 90 + 12 * r();
       }
     }
   }
-  // [car] 赛车定线跳台：Seg 0 右侧热身中跳、Seg 6 山脊云海景观飞坡、Seg 10 终段三连波浪跳台（弯道段严禁部署）
+  // [car] 作者路线定线跳台（数据驱动、相对 seg.s0、归属校验）。
+  // 旧写死绝对 s416（idx0）/s3464（idx6）与 idx10 相对三连波在 22 段新表下已错位（探针实测：
+  // 416 落 seg1/ridge、3464 落 S13 kickers、idx10 波落 S11 窄峰 corridor 2666/2776），全部移除。
+  // J1/J2/J3 跳台站 S7/S13/S19（idx6/12/18）由 type 驱动的 jumpZones 三线 merge（C.jb、kickers p.kick）
+  // 相对 seg.s0 生成并自带 endBuf；这里只保留 authored 钩子：ROUTE 行可给 jumps:[{ds,...}]（相对段首），
+  // 逐跳 addRouteFeat 归属校验、越界跳过并 dev 警告；不再有绝对 s 或写死 seg.idx。
   function carRouteJumps(seg, len) {
-    if (seg.idx === 0) {
-      addFeat({ s: 416, u: 6.2, len: 19, wid: 8.2, h: 1.55, mark: true, kind: 'kicker', sz: 'M', land: 2.4, pj: { p: 1.5, gEnd: 16, gDip: -0.35, dH: 0.85, k: 0.00255, q1: 50, q2: 82 } });
-    } else if (seg.idx === 6) {
-      // Seg 6 s=3464..3528 为 R=557..2253m 直出山脊（cosT≈0.65），面向云海城景，按 cosT 缩放纵向长度与曲率 k/cosT²
-      addFeat({ s: 3464, u: 0, len: 12.4, wid: 16.0, h: 1.50, mark: true, kind: 'kicker', sz: 'M', land: 2.4, pj: { p: 1.5, gEnd: 10.4, gDip: -0.35, dH: 0.78, k: 0.00604, q1: 31, q2: 52 } });
-    } else if (seg.idx === 10) {
-      const specs = [
-        { ds: 66, u: 0.0, h: 1.45 },
-        { ds: 176, u: 1.8, h: 1.48 },
-        { ds: 286, u: -1.8, h: 1.42 },
-      ];
-      for (const sp of specs) {
-        if (sp.ds + 100 < len) {
-          addFeat({ s: seg.s0 + sp.ds, u: sp.u, len: 18, wid: 9.5, h: sp.h, mark: true, kind: 'kicker', sz: 'M', land: 2.4, pj: { p: 1.5, gEnd: 15, gDip: -0.35, dH: 0.82, k: 0.00255, q1: 48, q2: 78 } });
-        }
+    const st = seg.st;
+    if (st && Array.isArray(st.jumps)) {
+      for (const j of st.jumps) {
+        const f = Object.assign({ kind: 'kicker', mark: true, land: 2.4 }, j, { s: seg.s0 + j.ds });
+        delete f.ds;
+        addRouteFeat(seg, f, 24);
       }
     }
   }
@@ -643,6 +641,18 @@ const Course = ((vn1, vn2, h2U) => {
   };
   let _noFeat = false;
   function addFeat(f) { const lead = f.pj ? f.len * 0.45 + 6 : 4; const tail = f.pj ? f.pj.q2 + 4 : Math.max(30, 20 * (f.land || 1) + 6); const b0 = Math.floor((f.s - lead) / 32), b1 = Math.floor((f.s + f.len + tail) / 32); for (let b = b0; b <= b1; b++) { let a = FEATS.get(b); if (!a) FEATS.set(b, a = []); a.push(f); } }
+  // [car] 跳台/路线特征归属校验：起跳点 s 必须落在本段 [s0+margin, s0+len-margin] 内，越界（悬空/埋地/落到邻段）跳过并 dev 警告。
+  // 旧写死绝对 s416/s3464 在 22 段新表下分别落到 seg1/ridge 与 S13，即由本校验在对应 seg 处理时拦截。
+  function addRouteFeat(seg, f, margin) {
+    const m = margin == null ? 12 : margin;
+    const lo = seg.s0 + m, hi = seg.s0 + seg.len - m;
+    if (!(f.s >= lo && f.s <= hi)) {
+      console.warn('[route-jump] skip out-of-segment jump: seg' + seg.idx + ' ' + seg.type + ' s=' + Math.round(f.s) + ' not in [' + Math.round(lo) + ',' + Math.round(hi) + ']');
+      return false;
+    }
+    addFeat(f);
+    return true;
+  }
 
   function segAt(s) {
     if (s < 0) return C.segs[0];
