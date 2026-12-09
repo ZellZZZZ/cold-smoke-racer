@@ -740,7 +740,9 @@ const Rings = (() => {
   // Backspace starts the line again from the gate; on the card Enter = 再来一局, Esc = 继续滑. Records stay on this device.
   // (用户 2026-11-18 06:51 UTC: 每张地图两条线，速降线沿主路，越野线钻树林、走奇怪的地方，为了 explore；前三站不要了)
   if (typeof Variants !== 'undefined') Variants.def('rline', '光圈路线', [['off', '关'], ['a', '速降线'], ['x', '越野线']], 'off');
-  const LINES = { a: { n: 12, name: '速降线' }, x: { n: 12, name: '越野线' } };
+  // 终点/路线段数由 Course.ROUTE.length 派生（旧写死 12；22 段时 segs[22].s0≈6000，即作者路线结束、自由段开始）。a/x 两线共用同一作者路线终点。
+  const routeN = () => (typeof Course !== 'undefined' && Course.ROUTE && Course.ROUTE.length) ? Course.ROUTE.length : 12;
+  const LINES = { a: { n: routeN(), name: '速降线' }, x: { n: routeN(), name: '越野线' } };
   // (用户 2026-11-19 00:23 UTC: 与其说罚时，不如每过一个圈减时间，像 bonus) each ring passed takes BON seconds off the clock; a ring missed
   // simply earns nothing. Same stakes per ring as the penalty it replaces (用户 2026-11-18 23:36 UTC 选 1.5 / 2 / 3: about twice what
   // skipping a ring saves, measured 0.6-1.2 s), shown as a reward
@@ -771,15 +773,17 @@ const Rings = (() => {
   const sgn = d => Math.abs(d) < 0.005 ? tx('持平', 'even') : (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2);
   function lineLen(id) {
     const ln = LINES[id]; if (!ln || typeof Course === 'undefined' || !Course.segs) return 0;
-    const n = ln.n, segs = Course.segs;
+    const n = routeN(), segs = Course.segs;
     for (let k = 0; segs.length <= n && k < 40; k++) { const g = segs[segs.length - 1]; Course.segAt(g ? g.s0 + g.len + 10 : 10); }
     return segs[n] ? segs[n].s0 : 0;
   }
   function lineEnd() {
-    if (L.sEnd && L.segs === Course.segs && L.seg0 === Course.segs[0]) return L.sEnd;
-    const n = LINES[L.id].n, segs = Course.segs;
+    const n = routeN();
+    if (L.sEnd && L.segs === Course.segs && L.seg0 === Course.segs[0] && L.lineId === L.id && L.lineN === n) return L.sEnd;
+    const segs = Course.segs;
     for (let k = 0; segs.length <= n && k < 40; k++) { const g = segs[segs.length - 1]; Course.segAt(g ? g.s0 + g.len + 10 : 10); }
     L.segs = segs; L.seg0 = segs[0]; L.sEnd = segs[n].s0;
+    L.lineId = L.id; L.lineN = n;
     L.cut = segs.slice(1, n + 1).map(g => g.s0);
     L.names = segs.slice(0, n).map((g, i) => (i + 1) + ' ' + ((typeof SEG_NAMES !== 'undefined' && SEG_NAMES[g.type]) || g.type));
     return L.sEnd;

@@ -1207,5 +1207,5 @@ const UI = (() => {
   return U;
 })();
 
-// [car] 赛段计时已统一交由 92_rings.js + 99e_race.js（对齐 Course.segs[12].s0，避免屏幕双时钟）
+// [car] 赛段计时已统一交由 92_rings.js + 99e_race.js（对齐 lineEnd()/segs[Course.ROUTE.length].s0，终点由 ROUTE 行数派生，避免屏幕双时钟）
 // [car] 赛道自然边界与碰撞回中已由 03_course.js (treeDensity 自然树线) + 99c_car.js 统一接管，旧版 19_ui 覆盖层已移除。
