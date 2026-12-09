@@ -1,0 +1,26 @@
+{
+  "name": "cold-smoke",
+  "version": "1.0.0",
+  "description": "雪迹 Cold Smoke: an endless, chill downhill ski game in one HTML file. Every picture and sound is made by code.",
+  "license": "MIT",
+  "private": true,
+  "homepage": "https://huisky.xyz/cold-smoke/play",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/huiskylabs/cold-smoke.git"
+  },
+  "scripts": {
+    "build": "node build.js",
+    "check": "node tools/check-native.js",
+    "motion": "node tools/motion/run.js",
+    "start": "node build.js && node tools/serve.js",
+    "build:xhs": "node tools/build-xhs.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "esbuild": "^0.24.2",
+    "fflate": "^0.8.4"
+  }
+}
