@@ -185,7 +185,22 @@ const Rings = (() => {
     [5120, 'landing', 19], [5312, 'apex', 20], [5437, 'apex', 20], [5562, 'apex', 21], [5687, 'apex', 21],
     [5812, 'apex', 22], [5937, 'straight', 22],
   ].map(([s, role, seg]) => ({ s, role, seg }));
-  const CUE_REGISTRY = { hanyan: CAR_GATE_CUES, alpine: CUES_TIANJI };   // redrock(丹崖谷) 在山3 commit 注册
+  // [car][P2 山3 丹崖谷] redrock 技术 cue 表。len/s0 骨架同寒烟山，38 行 s/seg 锚点一致（落地 1710/3400/5120、跑道门、
+  // 100-250 间距），role 按丹崖谷自己的技术 ROUTE 与实测峰重生成：400/1125/2275/3863/5937 这 5 个提示在收紧山脊/跑道/
+  // 短缓冲/检测器末端无可用曲率峰，改 straight；其余 25 apex（含改 corridor 的 seg4/seg12、gully、steeps、窄峰）运行时
+  // 吸附本山发卡峰。门数 38、漏门/判定半宽/六项常量不变；fork mainGateS 仍 1710/3400/5120。
+  const CUES_DANYA = [
+    [150, 'straight', 1], [400, 'straight', 2], [572, 'apex', 3], [717, 'apex', 3],
+    [850, 'apex', 4], [950, 'apex', 4], [1125, 'straight', 5], [1325, 'apex', 6], [1475, 'apex', 6],
+    [1710, 'landing', 7], [1865, 'apex', 8], [1995, 'apex', 8], [2125, 'apex', 8], [2275, 'straight', 9],
+    [2430, 'straight', 10], [2530, 'straight', 10], [2675, 'apex', 11], [2825, 'apex', 11],
+    [2988, 'apex', 12], [3163, 'apex', 12], [3400, 'landing', 13], [3575, 'apex', 14], [3725, 'apex', 14],
+    [3863, 'straight', 15], [3988, 'apex', 15], [4125, 'apex', 16], [4275, 'apex', 16],
+    [4420, 'straight', 17], [4580, 'straight', 17], [4725, 'apex', 18], [4875, 'apex', 18],
+    [5120, 'landing', 19], [5312, 'apex', 20], [5437, 'apex', 20], [5562, 'apex', 21], [5687, 'apex', 21],
+    [5812, 'apex', 22], [5937, 'straight', 22],
+  ].map(([s, role, seg]) => ({ s, role, seg }));
+  const CUE_REGISTRY = { hanyan: CAR_GATE_CUES, alpine: CUES_TIANJI, redrock: CUES_DANYA };
   function activeCues() { return (typeof Course !== 'undefined' && Course.style && CUE_REGISTRY[Course.style]) || CAR_GATE_CUES; }
   // 最小曲率走线：在走廊 ±B 内求 Σ κ² 最小的路径（x = cx(s) + ux(s)，z = -s，s 单调），κ = x''/(1+x'²)^1.5。
   // 约束 B = 走廊半宽 − 0.15 − 0.5×门半宽（走廊里要留得下门）；极小的 λ 正则让直道回到中线。

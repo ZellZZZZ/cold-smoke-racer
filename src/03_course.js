@@ -211,6 +211,33 @@ const Course = ((vn1, vn2, h2U) => {
     { type: 'rollers', len: 250, wind: 0.260, lam: 340, hwSet: 24, bankK: 0.60, kind: '起伏波浪道' },              // T21 5500-5750（原窄雪槽→流畅 rollers）
     { type: 'ridge',   len: 250, wind: 0.460, lam: 320, hwSet: 22, bankK: 1.05, kind: '山脊终段高速回旋' },       // T22 5750-6000 终幕（原发卡冲线→高速山脊大回旋）
   ];
+  // [car][P2 山3 丹崖谷 redrock] 技术密集骨架：len/s0 与寒烟山同（6000m、四幕递增、J1/J2/J3 idx6/12/18、落地 1710/3400/5120），
+  // 但 corridor/gully/steeps 发卡更密（原 glade 释放段 idx3/idx11 改 corridor），技术峰 wind↑、lam↓ → 弯半径更小，hwSet 15/16
+  // 窄档更多、bankK 更高，gully 保留 U 槽；rollers 跑道(4/9/16)、kickers(6/12/18)、短 ridge 缓冲(8/14) 保留为节拍谷与 M3 泄压。
+  const ROUTE_DANYA = [
+    { type: 'bowl',     len: 300, wind: 0.099, lam: 700, hwSet: 30, bankK: 0.48, kind: '起步跑道' },              // D1 0-300
+    { type: 'ridge',    len: 200, wind: 0.280, lam: 340, hwSet: 18, bankK: 0.90, kind: '收紧山脊弯' },             // D2 300-500
+    { type: 'corridor', len: 300, wind: 0.680, lam: 285, hwSet: 16, bankK: 1.50, kind: 'R52林道发卡' },          // D3 500-800 幕1教学（略收，教学峰不压过后三幕）
+    { type: 'corridor', len: 200, wind: 0.500, lam: 250, hwSet: 15, bankK: 1.40, kind: '连续林道弯' },            // D4 800-1000（原 glade 释放→技术 corridor，中等密度）
+    { type: 'rollers',  len: 250, wind: 0.148, lam: 500, hwSet: 26, bankK: 0.39, kind: '起伏氮气跑道' },           // D5 1000-1250 谷
+    { type: 'steeps',   len: 300, wind: 0.640, lam: 295, hwSet: 16, bankK: 1.40, kind: '陡坡快转' },               // D6 1250-1550 幕1峰（教学强度，峰值须低于幕2/3/4）
+    { type: 'kickers',  len: 250, wind: 0.159, lam: 500, hwSet: 26, bankK: 0.36, kind: 'J1跳台跑道' },            // D7 1550-1800 J1
+    { type: 'gully', U: 1, len: 400, wind: 0.720, lam: 240, hwSet: 16, bankK: 1.15, kind: '深槽连续发卡' },       // D8 1800-2200 幕2前段
+    { type: 'ridge',    len: 150, wind: 0.154, lam: 300, hwSet: 22, bankK: 0.75, kind: '山脊短缓冲' },             // D9 2200-2350 泄
+    { type: 'rollers',  len: 250, wind: 0.014, lam: 900, hwSet: 26, bankK: 0.39, kind: '直线跑道' },              // D10 2350-2600 谷
+    { type: 'corridor', len: 300, wind: 0.950, lam: 280, hwSet: 15, bankK: 1.84, kind: 'R40窄峰重刹' },          // D11 2600-2900 幕2峰 窄15
+    { type: 'corridor', len: 350, wind: 0.620, lam: 300, hwSet: 16, bankK: 1.50, kind: '长林道技术弯' },          // D12 2900-3250（原 glade 漂移释放→技术 corridor）
+    { type: 'kickers',  len: 250, wind: 0.194, lam: 500, hwSet: 26, bankK: 0.36, kind: 'J2跳台跑道' },            // D13 3250-3500 J2 谷
+    { type: 'gully', U: 1, len: 300, wind: 0.760, lam: 270, hwSet: 16, bankK: 1.15, kind: '雪槽密集弯' },         // D14 3500-3800
+    { type: 'ridge',    len: 250, wind: 0.161, lam: 250, hwSet: 22, bankK: 0.75, kind: '山脊缓冲' },               // D15 3800-4050 泄
+    { type: 'corridor', len: 300, wind: 0.880, lam: 280, hwSet: 15, bankK: 1.84, kind: 'R42第三窄峰' },           // D16 4050-4350 幕3峰 窄15
+    { type: 'rollers',  len: 300, wind: 0.206, lam: 600, hwSet: 26, bankK: 0.39, kind: '起伏氮气跑道' },           // D17 4350-4650 谷
+    { type: 'glade',    len: 300, wind: 0.380, lam: 300, hwSet: 20, bankK: 1.10, kind: '收紧林间释放' },          // D18 4650-4950 F（保留释放，略紧于寒烟）
+    { type: 'kickers',  len: 300, wind: 0.209, lam: 500, hwSet: 26, bankK: 0.36, kind: 'J3跳台跑道' },            // D19 4950-5250 J3 谷
+    { type: 'steeps',   len: 250, wind: 0.660, lam: 230, hwSet: 16, bankK: 1.50, kind: '陡坡发卡' },             // D20 5250-5500 终盘爬坡
+    { type: 'gully', U: 1, len: 250, wind: 0.780, lam: 230, hwSet: 15, bankK: 1.20, kind: '窄槽连续弯' },        // D21 5500-5750 窄15
+    { type: 'corridor', len: 250, wind: 0.920, lam: 230, hwSet: 15, bankK: 1.84, kind: 'R36终峰冲线' },           // D22 5750-6000 终幕 窄15
+  ];
   // [car] BUG-08：作者路线（ROUTE 全部行，现 22 段/约 6 km）之后的无尽自由段（ROUTE.length 之后）按段落类型赋予程序化弯道曲线，
   // 消除原版 st===null 退化为 headFree（R=555..1570 m、数公里笔直公路）的问题；不触碰 ROUTE 段与 38 旗门
   const FREE_CURVE = {
@@ -226,7 +253,7 @@ const Course = ((vn1, vn2, h2U) => {
     kickers:  { wind: 0.42, lam: 480, hwMin: 22, bankK: 0.45, kind: '飞坡长弯' },
   };
   let activeRoute = ROUTE;
-  const ROUTE_REGISTRY = { hanyan: ROUTE, alpine: ROUTE_TIANJI };   // redrock(丹崖谷) 在山3 commit 注册
+  const ROUTE_REGISTRY = { hanyan: ROUTE, alpine: ROUTE_TIANJI, redrock: ROUTE_DANYA };
   C.ROUTE = ROUTE;
   // [car][fork 阶段3 分叉—汇合] 方向一单站验证：仅 J2/S13（idx12，s3250-3500 kickers，hwSet26→三线物理走廊31）。
   // 把 jumpZones 既有 S/M/L 三线跳台（u≈-15/0/+15）推广为「有独立门线的分支」：分流口 startS 起、汇合口 mergeAt 止，
@@ -290,8 +317,34 @@ const Course = ((vn1, vn2, h2U) => {
         { key: 'L', off: 15, w: 7.4, kind: 'bigAir', gates: [ { s: 5040, u: 10, role: 'branchGate' } ] },
       ] },
   ];
+  // [car][P2 山3 丹崖谷] 分叉—汇合站。len/s0 骨架同寒烟山，J1/J2/J3 kickers 仍在 idx6/12/18
+  // （s1550-1800 / 3250-3500 / 4950-5250，落地 1710/3400/5120），startS/mergeAt/mainGateS/分支门 s 按本山
+  // kickers/落地门重算（骨架同长，数值一致）；S/L 分支 u 由 forkCheck clear() 按 261127 jrng/树位吸附校验。
+  const FORKS_DANYA = [
+    { id: 'J1', seg: 6, startS: 1590, mergeAt: 1800,
+      island: { kind: 'openSnowBetweenJumpLanes', between: [['S', 'M'], ['M', 'L']], wired: false, note: '丹崖谷 jumpZones 三线跳台间开阔雪面；岛梁仅门位+雪面暗示，不做地形/shader' },
+      branches: [
+        { key: 'S', off: -15, w: 5.5, kind: 'rhythmAir', gates: [ { s: 1645, u: -12.5, role: 'branchGate' } ] },
+        { key: 'M', off: 0, w: 8.0, kind: 'flow', main: true, gates: [ { mainGateS: 1710, role: 'landing' } ] },
+        { key: 'L', off: 15, w: 7.4, kind: 'bigAir', gates: [ { s: 1640, u: 10, role: 'branchGate' } ] },
+      ] },
+    { id: 'J2', seg: 12, startS: 3290, mergeAt: 3500,
+      island: { kind: 'openSnowBetweenJumpLanes', between: [['S', 'M'], ['M', 'L']], wired: false, note: '丹崖谷三线跳台间开阔雪面；仅 authored 数据，不做岛/梁地形与美术' },
+      branches: [
+        { key: 'S', off: -15, w: 5.5, kind: 'rhythmAir', gates: [ { s: 3345, u: -12.5, role: 'branchGate' } ] },
+        { key: 'M', off: 0, w: 8.0, kind: 'flow', main: true, gates: [ { mainGateS: 3400, role: 'landing' } ] },
+        { key: 'L', off: 15, w: 7.4, kind: 'bigAir', gates: [ { s: 3340, u: 10, role: 'branchGate' } ] },
+      ] },
+    { id: 'J3', seg: 18, startS: 4990, mergeAt: 5250,
+      island: { kind: 'openSnowBetweenJumpLanes', between: [['S', 'M'], ['M', 'L']], wired: false, note: '丹崖谷 jumpZones 三线跳台间开阔雪面；岛梁仅门位+雪面暗示' },
+      branches: [
+        { key: 'S', off: -15, w: 5.5, kind: 'rhythmAir', gates: [ { s: 5045, u: -12.5, role: 'branchGate' } ] },
+        { key: 'M', off: 0, w: 8.0, kind: 'flow', main: true, gates: [ { mainGateS: 5120, role: 'landing' } ] },
+        { key: 'L', off: 15, w: 7.4, kind: 'bigAir', gates: [ { s: 5040, u: 10, role: 'branchGate' } ] },
+      ] },
+  ];
   let activeForks = CAR_FORKS;
-  const FORK_REGISTRY = { hanyan: CAR_FORKS, alpine: FORKS_TIANJI };   // redrock(丹崖谷) 在山3 commit 注册
+  const FORK_REGISTRY = { hanyan: CAR_FORKS, alpine: FORKS_TIANJI, redrock: FORKS_DANYA };
   C.CAR_FORKS = CAR_FORKS;
   function routeType() { const st = activeRoute[C.segs.length]; dealt.push(st.type); hand = []; return st.type; }
   // which way the run heads at s (rad off straight down the mountain, + toward +x), for the designed mountain: a slow wander of its own, and on
