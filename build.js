@@ -31,10 +31,21 @@ let tpl = fs.readFileSync(path.join(root, 'template.html'), 'utf8');
 // title is set in its own Song wherever Google Fonts cannot be reached. The template's loader sees #faces and fetches nothing
 {
   const fd = path.join(root, 'xhs', 'fonts');
-  const css = fs.readFileSync(path.join(fd, 'fonts.css'), 'utf8').replace(/\/\*[\s\S]*?\*\/\s*/g, '')
-    .replace(/url\(\.\/([\w.-]+\.woff2)\)/g, (_, f) => 'url(data:font/woff2;base64,' + fs.readFileSync(path.join(fd, f)).toString('base64') + ')');
+  const fontsCss = path.join(fd, 'fonts.css');
   if (!tpl.includes('<style>')) throw new Error('template.html: no <style> to put the faces before');
-  tpl = tpl.replace('<style>', () => '<style id="faces">' + css.trim() + '</style>\n<style>');
+  if (fs.existsSync(fontsCss)) {
+    const css = fs.readFileSync(fontsCss, 'utf8').replace(/\/\*[\s\S]*?\*\/\s*/g, '')
+      .replace(/url\(\.\/([\w.-]+\.woff2)\)/g, (m, f) => {
+        const wf = path.join(fd, f);
+        if (!fs.existsSync(wf)) { console.warn('[build] missing font subset xhs/fonts/' + f + '; leaving relative url.'); return m; }
+        return 'url(data:font/woff2;base64,' + fs.readFileSync(wf).toString('base64') + ')';
+      });
+    tpl = tpl.replace('<style>', () => '<style id="faces">' + css.trim() + '</style>\n<style>');
+  } else {
+    // 剥离/精简工作区未提供 xhs/fonts（fonts.css + *.woff2 子集，由 tools/fetch-xhs-fonts.js 生成；本工作区 tools/、xhs/、data/ 均缺）。
+    // 不硬崩：不注入 #faces，template.html 的 loader 会非阻塞联网取 Google Fonts，离线直接用系统 Song/黑体回退；游戏代码与数据仍全部内联，可直接打开玩。
+    console.warn('[build] 缺少离线字体 xhs/fonts/fonts.css 与 xhs/fonts/*.woff2；跳过字体内联，运行时联网取字体/系统回退。缺失路径: ' + fontsCss);
+  }
 }
 const out = tpl.replace('/*__JS__*/', () => js);
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
