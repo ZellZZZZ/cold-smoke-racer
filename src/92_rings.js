@@ -301,6 +301,54 @@ const Rings = (() => {
   function vEst(s) { const a = Math.max(0, s - 250), w = Math.max(30, s - a), c0 = Course.at(a, pc), c1 = Course.at(s, pc); const g = (Course.height(c0.cx, -a, 0.5) - Course.height(c1.cx, -s, 0.5)) / w; return cl(50 + 140 * g, 60, 150) / 3.6; }          // (07:2x-09:3x UTC checks at 1 s: steep rings met at 106-134 km/h, faster than this said: the upper end raised)
   const reachOK = (s0, u0, s, u) => { const v = carMode() ? Math.max(vEst(s), 52) : vEst(s), ru = carMode() ? 3.5 : RT_U, t = (s - s0) / v; return t >= RT_T && Math.abs(u - u0) <= ru * t * t; };
   RG.reachOK = reachOK; RG.vEst = vEst; RG.reachStat = { moved: 0, dropped: 0 };          // (for test scripts)
+  // [car][fork 阶段3 运行时] 把 authored Course.CAR_FORKS 接进车模式 spawn/判定（纯数据驱动；无 fork 数据时 groupForMainGate 返回 null，主道零变化）。
+  // 岛梁/分隔——明确降级：分支间视觉分隔「仅靠不同 u 的同一套物理门环 + 既有 jumpZones 三线跳台与开阔雪面」，不做地形岛/梁、不改 shader、不加美术。
+  // 降级原因：连续岛梁若用 kickers 段现有地形参数(dish/gul/roll/tilt)只能整段作用，会动到 M 走线高度与 vEst/reach 预算，威胁主道 38 门零 diff；
+  // 若在共享 Course.height 加局地高度钩，物理/相机/floatY/vEst 共用且 generic jumpZones 三线 side 随 jrng 种子翻转、位置抖动，固定梁未必落在真实两线之间；
+  // 既有 edgeE/laneU 侧道岛梁系统由 LV/difficulty 门控、服务随机 enrich 侧道而非 authored fork，车赛计时难度系统已删、不复活。故按兜底不做地形岛梁。
+  const forkRuntime = (() => {
+    let byMain = null;
+    const forks = () => (typeof Course !== 'undefined' && Course.CAR_FORKS) || [];
+    function build() {
+      byMain = new Map();
+      for (const f of forks()) {
+        let mainS = null; const outer = [];
+        for (const b of (f.branches || [])) {
+          for (const g of (b.gates || [])) {
+            if (g.mainGateS != null) mainS = g.mainGateS;
+            else outer.push({ s: g.s, u: g.u, key: b.key, off: b.off, w: b.w, role: g.role || 'branchGate' });
+          }
+        }
+        if (mainS != null) byMain.set(Math.round(mainS), { fork: f, mainS, outer, startS: f.startS, mergeAt: f.mergeAt });
+      }
+    }
+    function groupForMainGate(q) {
+      if (!byMain) build();
+      if (!q) return null;
+      const hit = byMain.get(Math.round(q.s));
+      if (hit) return hit;
+      for (const g of byMain.values()) if (Math.abs(g.mainS - q.s) <= 1.5) return g;
+      return null;
+    }
+    function forkById(id) {
+      if (!byMain) build();
+      for (const f of forks()) if (f.id === id) return f;
+      return null;
+    }
+    // 玩家在 fork 内的实际选线：相对 M 走线 lineU(s) 的横向位置。默认 'M'（居中/主道，主道判定完全不变）；
+    // 只有确在该侧且越过「外支线 off 与 M 线中点 + 1m 迟滞」才判为 'S'/'L'，保证居中/M 线玩家永不被误判成外支线而漏判或免罚。
+    function branchAt(fork, s, uP, uLine) {
+      const uM = uLine || 0;
+      for (const b of (fork.branches || [])) {
+        if (b.main || b.off == null) continue;
+        const mid = (b.off + uM) / 2, HYST = 1.0;
+        if (b.off < uM) { if (uP < uM && uP < mid - HYST) return b.key; }
+        else { if (uP > uM && uP > mid + HYST) return b.key; }
+      }
+      return 'M';
+    }
+    return { groupForMainGate, forkById, branchAt };
+  })();
   function spawn() {
     // (where the last ring, or the last place passed over without one, stood: a stretch with no ground rings is still walked through)
     const first = !!L.id && !cursor;
@@ -319,9 +367,25 @@ const Rings = (() => {
       if (L.id === 'a' && carMode()) {
         const q = carRoutePlan().rings.find(q => q.s > s0 + 0.5);
         if (q && q.s <= sE - 70) {
+          // [fork] q 若是某 fork 的 M/主道落地门：在其之前按 s 顺序插入 S/L 分支门（同一套物理门环、不同 u；M 仍用 q 本身，不新增第 39 门）。
+          // 分支门 u 用生产 clear() 吸附到最近干净位（与 RG.forkCheck 同款语义），null/异常回退 authored u；不读难度缩放、不改主道 q 的 s/u/r。
+          const grp = forkRuntime.groupForMainGate(q);
+          if (grp) {
+            const outers = grp.outer.slice().sort((a, b) => a.s - b.s);
+            for (const ob of outers) {
+              if (!(ob.s > s0 + 0.5 && ob.s < q.s - 0.5)) continue;   // 只插在当前 cursor 与主道门之间，保持 s 顺序、不越位
+              const oc = Course.at(ob.s, pc), hwO = oc.hw || 14, rO = carGateHalfWAt(oc);
+              let ou = ob.u;
+              try { const limO = Math.max(0, hwO - rO - CAR_SWAY_PAD); const cu = clear(ob.s, ob.u, hwO, limO); if (cu != null) ou = cu; } catch (e) { }
+              const ox = oc.cx + ou;
+              RG.rings.push({ id: serial++, s: ob.s, u: ou, x: ox, y: floatY(ox, ob.s, rO, -1e9), r: rO, tag: Math.round(rO * 2) + ' 米', role: 'branchGate', dir: 0, air: false, born: lastT, grow: -1, pass: -1, hit: 0, splash: -1, forkId: grp.fork.id, forkBranch: ob.key, forkBranchGate: true });
+            }
+          }
           const c = Course.at(q.s, pc), x = c.cx + q.u;
           cursor = { s: q.s, u: q.u };
-          RG.rings.push({ id: serial++, s: q.s, u: q.u, x, y: floatY(x, q.s, q.r, -1e9), r: q.r, tag: q.tag, role: q.role, dir: q.dir, air: false, born: lastT, grow: -1, pass: -1, hit: 0, splash: -1 });
+          const mRing = { id: serial++, s: q.s, u: q.u, x, y: floatY(x, q.s, q.r, -1e9), r: q.r, tag: q.tag, role: q.role, dir: q.dir, air: false, born: lastT, grow: -1, pass: -1, hit: 0, splash: -1 };
+          if (grp) { mRing.forkId = grp.fork.id; mRing.forkBranch = 'M'; mRing.forkMain = true; }
+          RG.rings.push(mRing);
           return;
         }
         const cF = Course.at(sE, pc), rF = 7.0; L.fin = true;
@@ -635,8 +699,29 @@ const Rings = (() => {
       cur.hit = (!carOn && cur.air) ? (Math.hypot(dA, dy) < cur.r) : (Math.abs(dAJudge) <= hitW);
       if (cur.splash < 0) cur.splash = T;
       if (cur.fin) { cur.hit = true; cur.pass = T; ringNote(0, true, 0); lineFinish(); return; }
-      cur.pass = T; if (cur.hit) RG.passed++; else RG.missed++;
-      RG.streak = cur.hit ? (RG.streak || 0) + 1 : 0; if (cur.hit) ringNote(RG.streak - 1, false, dAJudge / Math.max(1, halfW));
+      // [car][fork 阶段3] 分支感知漏门：按玩家实际选线（相对 M 走线 lineU 的横向位置）判定 fork 门组。
+      // 主道落地门(forkMain/M)：S/L 外支线玩家穿过时该门不适用 -> 中性化，不判漏（铁律：走 S/L 不把主道落地门 #21 计漏）；汇合后 #22+ 无 forkId，共用主道门。
+      // S/L 分支门(forkBranchGate)：非本支线玩家穿过 -> ghost 中性；本支线 -> 只计通过(hit→passed/streak)，未中不新增 missed 罚时（兜底降级，避免与单线顺序漏门逻辑冲突）。
+      // M/居中或非 fork 门：完全走原判定（passed/missed、streak、PEN=2、+2s 不变），主道 38 门零行为变化。
+      let fNeutral = false, fPassOnly = false;
+      if (carOn && cur.forkId) {
+        const f = forkRuntime.forkById(cur.forkId);
+        if (f) {
+          const cNow = Course.at(s, pc), uP = S.p[0] - cNow.cx, uLine = RG.carLineU(s);
+          const br = forkRuntime.branchAt(f, s, uP, uLine);
+          if (cur.forkMain) { if (br !== 'M') fNeutral = true; }
+          else if (cur.forkBranchGate) { if (br !== cur.forkBranch) fNeutral = true; else fPassOnly = true; }
+        }
+      }
+      cur.pass = T;
+      if (fNeutral) {
+        // 不适用/ghost 门：不计 passed/missed/streak，随上方 splash 正常消散（不影响主道门位、罚时与总分）
+      } else if (fPassOnly) {
+        if (cur.hit) { RG.passed++; RG.streak = (RG.streak || 0) + 1; ringNote(RG.streak - 1, false, dAJudge / Math.max(1, halfW)); }
+      } else {
+        if (cur.hit) RG.passed++; else RG.missed++;
+        RG.streak = cur.hit ? (RG.streak || 0) + 1 : 0; if (cur.hit) ringNote(RG.streak - 1, false, dAJudge / Math.max(1, halfW));
+      }
       if (ahead[1] && ahead[1].grow < 0 && ahead[1].s - s < OPEN) ahead[1].grow = T;
     } else if (carOn) {
       cur._prevDN = dN; cur._prevDA = dA;
