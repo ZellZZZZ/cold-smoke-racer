@@ -701,6 +701,7 @@ const Course = ((vn1, vn2, h2U) => {
   C.segAt = segAt;
   const TR = 90;   // transition length between segments (m)
   const APRON = 36;      // (the richer mountain) metres of open slope beside the run before its banks climb
+  const BANK_TAU = 20, BANK_ALPHA = 1 - Math.exp(-1 / BANK_TAU);   // [car][P0] 外弯雪壁沿 s 一阶低通时间常数（m），把窄峰雪壁骤升抹成渐进鼓起，消除「冰墙从地里出来」
   const _pp = {};
   function paramsAt(s, out) {
     const sg = segAt(s), a = sg.p; let b = null, t = 0;
@@ -743,7 +744,7 @@ const Course = ((vn1, vn2, h2U) => {
     let c = chunks.get(ci); if (c) return c;
     // integrate from the previous chunk (build sequentially so running sums stay continuous)
     let st;
-    if (ci === 0) st = { baseY: 0, rollPh: 0, gPh: 0, cxI: 0 };
+    if (ci === 0) st = { baseY: 0, rollPh: 0, gPh: 0, cxI: 0, bankSm: 0 };
     else if (ci < 0) { st = null; }
     else { if (!integ.has(ci)) chunk(ci - 1); st = integ.get(ci); }
     c = new Float32Array((CH + 1) * NF); const base64 = new Float64Array(CH + 1);
@@ -751,7 +752,7 @@ const Course = ((vn1, vn2, h2U) => {
       const p = paramsAt(0, _pp);
       for (let i = 0; i <= CH; i++) { const s = ci * CH + i, o = i * NF; base64[i] = -p.slope * s; c[o + F.cx] = C.route ? 0 : centre(0, p.mean); c[o + F.hw] = p.hw; c[o + F.dish] = p.dish; c[o + F.shoulder] = p.shoulder; c[o + F.gw] = p.gw; c[o + F.forest] = p.forest; c[o + F.powder] = p.powder; c[o + F.wall] = wallAt(Math.max(0, s)); c[o + F.rtail] = 0; c[o + F.cosT] = 1; c[o + F.envL] = c[o + F.cx] - p.hw; c[o + F.envR] = c[o + F.cx] + p.hw; }
     } else {
-      let y = st.baseY, rph = st.rollPh, gph = st.gPh, cxI = st.cxI;
+      let y = st.baseY, rph = st.rollPh, gph = st.gPh, cxI = st.cxI, bankSm = st.bankSm || 0;
       // how tall the valley's walls stand: worked out every 32 m, the metres between are filled in below
       const W32 = new Float32Array(CH / 32 + 1); for (let j = 0; j <= CH / 32; j++) W32[j] = wallAt(ci * CH + j * 32);
       for (let i = 0; i <= CH; i++) { const j = Math.min(CH / 32 - 1, i >> 5), f = (i - j * 32) / 32; c[i * NF + F.wall] = W32[j] + (W32[j + 1] - W32[j]) * f; }
@@ -779,7 +780,14 @@ const Course = ((vn1, vn2, h2U) => {
           // 内倾路拱从 0.08 加强到 0.095（不要太猛：150 km/h 不刹车必须仍冲出去，这是赛道难度底线）
           const tiltCmd = clamp(-(0.095 * kBank * bkScale) * nr * bOn, -0.22, 0.22);
           c[o + F.tilt] = c[o + F.tilt] * (1 - bendW) + tiltCmd;
-          c[o + F.bank] = clamp(c[o + F.bank] * (1 - 0.85 * bendW) - 3.6 * kBank * (1 - p.ridge) * bOn * bkScale, -3.8, 3.8);
+          // [car][P0 冰墙] 外弯雪壁沿 s 一阶低通（BANK_TAU≈20m）：旧写法把 bank 目标瞬时写满，窄峰发卡弯 κ 在
+          // ~10-15m 内冲过 bendW/kBank 低阈值、且 3.6*bankK≈6.6 远超 ±3.8 钳制，雪壁 0.5→3.8m 在车模式 0.2-0.5s
+          // 从地里弹出、S 弯左右壁每 ~75m 交替（用户「冰墙从地上出来」）。对最终 bank 沿程平滑，把骤升与侧壁切换抹到
+          // ~40m 渐进鼓起；发卡平台段（κ 高位约 90m >> tau）仍到 3.8m，hwSet=15 窄峰压力与边界标记保留。bank 在中心线
+          // u≈0 贡献为 0，不碰 headAt/门位/vEst/M1-M3。bankSm 跨 chunk 由 integ 携带；ci>0 的 i=0 已在上一 chunk 末列步进，跳过防重复。
+          const rawBank = clamp(c[o + F.bank] * (1 - 0.85 * bendW) - 3.6 * kBank * (1 - p.ridge) * bOn * bkScale, -3.8, 3.8);
+          if (!(i === 0 && ci > 0)) bankSm += (rawBank - bankSm) * BANK_ALPHA;
+          c[o + F.bank] = bankSm;
         }
         if (i < CH) {
           const p2 = paramsAt(s + 0.5, _pp); if (LV) y -= p2.slope * pitchAt(s + 0.5); else y -= p2.slope; rph += TAU / p2.rollL; gph += TAU / (78 + 42 * p2.gU);
@@ -841,7 +849,7 @@ const Course = ((vn1, vn2, h2U) => {
           }
         }
       }
-      integ.set(ci + 1, { baseY: y, rollPh: rph, gPh: gph, cxI });
+      integ.set(ci + 1, { baseY: y, rollPh: rph, gPh: gph, cxI, bankSm });
     }
     c.base64 = base64; chunks.set(ci, c);
     if (chunks.size > 12) { const k = chunks.keys().next().value; if (k !== ci) chunks.delete(k); }
