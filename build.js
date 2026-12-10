@@ -21,9 +21,12 @@ js = js.replace("'__BUILD_HASH__'", () => "'" + require('crypto').createHash('sh
 {
   const assetDir = path.join(root, 'dist', 'assets');
   fs.mkdirSync(assetDir, { recursive: true });
-  for (const file of ['tianji_vista.jpg', 'tianji_depth.jpg', 'redrock_vista.jpg']) {
-    const src = path.join(root, 'data', file);
-    if (fs.existsSync(src)) fs.copyFileSync(src, path.join(assetDir, file));
+  // [car] 车模也走这条链：pack_single.mjs 从 dist/assets/ 读所有要内联的资产。
+  // 上游正式工作区把图片放 data/，本仓库把它们放 assets/，所以两处都找，找不到才跳过。
+  for (const file of ['car2.glb', 'tianji_vista.jpg', 'tianji_depth.jpg', 'redrock_vista.jpg']) {
+    const src = [path.join(root, 'data', file), path.join(root, 'assets', file)].find(p => fs.existsSync(p));
+    if (src) fs.copyFileSync(src, path.join(assetDir, file));
+    else console.warn('[build] missing asset: ' + file + ' (looked in data/ and assets/)');
   }
 }
 let tpl = fs.readFileSync(path.join(root, 'template.html'), 'utf8');

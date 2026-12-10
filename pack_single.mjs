@@ -1,11 +1,14 @@
 // 把 dist/index.html 的外部资源内联成 data URI，产出可 file:// 直接打开的单文件 HTML。
-// 用法: node scratch/pack_single.mjs <out.html>
+// 用法: node pack_single.mjs [out.html]
 import { readFileSync, writeFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+// 脚本可能放在项目根，也可能放在 scratch/ 之类的子目录（旧用法 node scratch/pack_single.mjs）。
+// 往上找到含 dist/ 的那一层作为项目根，避免多跳或少跳一层。
+const here = dirname(fileURLToPath(import.meta.url));
+const root = statSync(join(here, 'dist'), { throwIfNoEntry: false }) ? here : join(here, '..');
 const out = process.argv[2] || join(root, 'snow-racer-single.html');
 const htmlPath = join(root, 'dist', 'index.html');
 const assetsDir = join(root, 'dist', 'assets');
