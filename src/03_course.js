@@ -120,6 +120,11 @@ const Course = ((vn1, vn2, h2U) => {
     const mt = C.mountainBySeed ? C.mountainBySeed(C.seed) : null;
     C.style = (mt && mt.style) || 'hanyan';
     C.alpine = !!(mt && mt.alpine);
+    // [car][P2 三山赛道] 按官方山选择各自 authored ROUTE / CAR_FORKS；未知种子/自定义回退寒烟山基准。
+    // ROUTE_REGISTRY/FORK_REGISTRY 在下方 ROUTE/CAR_FORKS 定义后填充（setSeed 首次实际调用在模块末 C.reset）。
+    activeRoute = (ROUTE_REGISTRY[C.style]) || ROUTE;
+    activeForks = (FORK_REGISTRY[C.style]) || CAR_FORKS;
+    C.ROUTE = activeRoute; C.CAR_FORKS = activeForks;
     KEY = hashU(C.seed) ^ hashU(HOME); KZ = Math.imul(KEY, 0x9e3779b1);
     C.segs = []; FEATS.clear(); chunks.clear(); integ.clear(); rng = RNG(FIRST ^ KEY); planned = 0; lastTypes = []; deck = []; pairs = [];
     nearbyCells.fill(undefined);
@@ -179,6 +184,33 @@ const Course = ((vn1, vn2, h2U) => {
     { type: 'gully', U: 1, len: 250, wind: 0.705, lam: 250, hwSet: 15, bankK: 1.12, kind: 'R44雪槽窄峰' },   // S21 5500-5750 B 窄15
     { type: 'corridor', len: 250, wind: 0.834, lam: 250, hwSet: 15, bankK: 1.84, kind: 'R38终峰冲线' },      // S22 5750-6000 B 终峰 窄15
   ];
+  // [car][P2 山2 天脊峰 alpine] 高速流畅骨架：len/s0 与寒烟山同（6000m、四幕、J1/J2/J3 跳台站 idx6/12/18、落地 1710/3400/5120），
+  // 但段型组成明显偏 rollers/ridge/glade/bowl（17/22），无 corridor 发卡林道、无 U gully 窄槽；wind 整体下调、lam 拉长 → 弯半径大、
+  // 发卡少、hwSet 更宽（22-30，无 15 窄峰）、bankK 更低（≤1.05）。四幕峰值仍递增（高速大回旋/跳台，而非急刹发卡）。
+  const ROUTE_TIANJI = [
+    { type: 'bowl',    len: 300, wind: 0.099, lam: 700, hwSet: 30, bankK: 0.48, kind: '开阔起步跑道' },          // T1 0-300
+    { type: 'ridge',   len: 200, wind: 0.205, lam: 420, hwSet: 22, bankK: 0.70, kind: 'R200山脊流畅弯' },         // T2 300-500
+    { type: 'glade',   len: 300, wind: 0.300, lam: 360, hwSet: 24, bankK: 0.85, kind: 'R150林道高速弯' },        // T3 500-800（原发卡林道→长 glade 大回旋）
+    { type: 'glade',   len: 200, wind: 0.165, lam: 260, hwSet: 22, bankK: 0.80, kind: 'R180小林道摆' },          // T4 800-1000
+    { type: 'rollers', len: 250, wind: 0.148, lam: 520, hwSet: 26, bankK: 0.40, kind: '起伏氮气跑道' },           // T5 1000-1250
+    { type: 'steeps',  len: 300, wind: 0.340, lam: 340, hwSet: 22, bankK: 0.95, kind: '开阔陡坡大回转' },          // T6 1250-1550 幕1（陡坡但大半径，非发卡）
+    { type: 'kickers', len: 250, wind: 0.159, lam: 500, hwSet: 26, bankK: 0.36, kind: 'J1跳台跑道' },            // T7 1550-1800 J1
+    { type: 'glade',   len: 400, wind: 0.300, lam: 400, hwSet: 24, bankK: 0.80, kind: '长树林流畅道' },           // T8 1800-2200（原 U 雪槽→开阔 glade）
+    { type: 'ridge',   len: 150, wind: 0.160, lam: 320, hwSet: 22, bankK: 0.70, kind: '山脊缓冲' },               // T9 2200-2350
+    { type: 'rollers', len: 250, wind: 0.014, lam: 900, hwSet: 26, bankK: 0.39, kind: '直线峰速跑道' },            // T10 2350-2600
+    { type: 'ridge',   len: 300, wind: 0.420, lam: 380, hwSet: 22, bankK: 1.00, kind: '高山脊长回旋' },          // T11 2600-2900 幕2（原窄发卡→开阔山脊大弯）
+    { type: 'glade',   len: 350, wind: 0.340, lam: 400, hwSet: 22, bankK: 0.85, kind: '长弯漂移林' },             // T12 2900-3250
+    { type: 'kickers', len: 250, wind: 0.194, lam: 500, hwSet: 26, bankK: 0.36, kind: 'J2跳台跑道' },             // T13 3250-3500 J2
+    { type: 'ridge',   len: 300, wind: 0.380, lam: 380, hwSet: 22, bankK: 0.95, kind: '山脊流畅回旋' },           // T14 3500-3800（原 U 雪槽→山脊）
+    { type: 'ridge',   len: 250, wind: 0.180, lam: 300, hwSet: 22, bankK: 0.70, kind: '山脊缓冲' },               // T15 3800-4050
+    { type: 'glade',   len: 300, wind: 0.500, lam: 340, hwSet: 22, bankK: 1.00, kind: '林道高速长弯' },           // T16 4050-4350 幕3（原窄峰发卡→长 glade 回旋；风/λ 微调使幕3峰略高于幕2，仍 R~85 大半径）
+    { type: 'rollers', len: 300, wind: 0.206, lam: 600, hwSet: 26, bankK: 0.39, kind: '起伏氮气跑道' },           // T17 4350-4650
+    { type: 'glade',   len: 300, wind: 0.300, lam: 340, hwSet: 22, bankK: 0.85, kind: '流畅树林道' },             // T18 4650-4950
+    { type: 'kickers', len: 300, wind: 0.209, lam: 500, hwSet: 26, bankK: 0.36, kind: 'J3跳台跑道' },            // T19 4950-5250 J3
+    { type: 'steeps',  len: 250, wind: 0.400, lam: 300, hwSet: 22, bankK: 1.00, kind: '开阔陡坡快弯' },           // T20 5250-5500
+    { type: 'rollers', len: 250, wind: 0.260, lam: 340, hwSet: 24, bankK: 0.60, kind: '起伏波浪道' },              // T21 5500-5750（原窄雪槽→流畅 rollers）
+    { type: 'ridge',   len: 250, wind: 0.460, lam: 320, hwSet: 22, bankK: 1.05, kind: '山脊终段高速回旋' },       // T22 5750-6000 终幕（原发卡冲线→高速山脊大回旋）
+  ];
   // [car] BUG-08：作者路线（ROUTE 全部行，现 22 段/约 6 km）之后的无尽自由段（ROUTE.length 之后）按段落类型赋予程序化弯道曲线，
   // 消除原版 st===null 退化为 headFree（R=555..1570 m、数公里笔直公路）的问题；不触碰 ROUTE 段与 38 旗门
   const FREE_CURVE = {
@@ -193,6 +225,8 @@ const Course = ((vn1, vn2, h2U) => {
     rollers:  { wind: 0.56, lam: 440, hwMin: 18, bankK: 0.65, kind: '起伏弯道' },
     kickers:  { wind: 0.42, lam: 480, hwMin: 22, bankK: 0.45, kind: '飞坡长弯' },
   };
+  let activeRoute = ROUTE;
+  const ROUTE_REGISTRY = { hanyan: ROUTE, alpine: ROUTE_TIANJI };   // redrock(丹崖谷) 在山3 commit 注册
   C.ROUTE = ROUTE;
   // [car][fork 阶段3 分叉—汇合] 方向一单站验证：仅 J2/S13（idx12，s3250-3500 kickers，hwSet26→三线物理走廊31）。
   // 把 jumpZones 既有 S/M/L 三线跳台（u≈-15/0/+15）推广为「有独立门线的分支」：分流口 startS 起、汇合口 mergeAt 止，
@@ -230,8 +264,36 @@ const Course = ((vn1, vn2, h2U) => {
       ],
     },
   ];
+  // [car][P2 山2 天脊峰] 分叉—汇合站。该山 len/s0 节拍骨架与寒烟山同，J1/J2/J3 kickers 仍在 idx6/12/18
+  // （s1550-1800 / 3250-3500 / 4950-5250，落地 1710/3400/5120），故 startS/mergeAt/mainGateS/分支门 s 按本山
+  // kickers 段与落地门重算（骨架同长，数值一致）；S/L 分支 u 由 forkCheck clear() 按 261126 的 jrng/树位吸附校验。
+  const FORKS_TIANJI = [
+    { id: 'J1', seg: 6, startS: 1590, mergeAt: 1800,
+      island: { kind: 'openSnowBetweenJumpLanes', between: [['S', 'M'], ['M', 'L']], wired: false, note: '天脊峰 jumpZones 三线跳台间开阔雪面；岛梁仅门位+雪面暗示，不做地形/shader' },
+      branches: [
+        { key: 'S', off: -15, w: 5.5, kind: 'rhythmAir', gates: [ { s: 1645, u: -12.5, role: 'branchGate' } ] },
+        { key: 'M', off: 0, w: 8.0, kind: 'flow', main: true, gates: [ { mainGateS: 1710, role: 'landing' } ] },
+        { key: 'L', off: 15, w: 7.4, kind: 'bigAir', gates: [ { s: 1640, u: 10, role: 'branchGate' } ] },
+      ] },
+    { id: 'J2', seg: 12, startS: 3290, mergeAt: 3500,
+      island: { kind: 'openSnowBetweenJumpLanes', between: [['S', 'M'], ['M', 'L']], wired: false, note: '天脊峰三线跳台间开阔雪面；仅 authored 数据，不做岛/梁地形与美术' },
+      branches: [
+        { key: 'S', off: -15, w: 5.5, kind: 'rhythmAir', gates: [ { s: 3345, u: -12.5, role: 'branchGate' } ] },
+        { key: 'M', off: 0, w: 8.0, kind: 'flow', main: true, gates: [ { mainGateS: 3400, role: 'landing' } ] },
+        { key: 'L', off: 15, w: 7.4, kind: 'bigAir', gates: [ { s: 3340, u: 10, role: 'branchGate' } ] },
+      ] },
+    { id: 'J3', seg: 18, startS: 4990, mergeAt: 5250,
+      island: { kind: 'openSnowBetweenJumpLanes', between: [['S', 'M'], ['M', 'L']], wired: false, note: '天脊峰 jumpZones 三线跳台间开阔雪面；岛梁仅门位+雪面暗示' },
+      branches: [
+        { key: 'S', off: -15, w: 5.5, kind: 'rhythmAir', gates: [ { s: 5045, u: -12.5, role: 'branchGate' } ] },
+        { key: 'M', off: 0, w: 8.0, kind: 'flow', main: true, gates: [ { mainGateS: 5120, role: 'landing' } ] },
+        { key: 'L', off: 15, w: 7.4, kind: 'bigAir', gates: [ { s: 5040, u: 10, role: 'branchGate' } ] },
+      ] },
+  ];
+  let activeForks = CAR_FORKS;
+  const FORK_REGISTRY = { hanyan: CAR_FORKS, alpine: FORKS_TIANJI };   // redrock(丹崖谷) 在山3 commit 注册
   C.CAR_FORKS = CAR_FORKS;
-  function routeType() { const st = ROUTE[C.segs.length]; dealt.push(st.type); hand = []; return st.type; }
+  function routeType() { const st = activeRoute[C.segs.length]; dealt.push(st.type); hand = []; return st.type; }
   // which way the run heads at s (rad off straight down the mountain, + toward +x), for the designed mountain: a slow wander of its own, and on
   // a station the S bends / sweepers / hairpin switchbacks it asks for, or the turn toward the city.
   const headFree = s => 0.3 * vnoise1(s / 560 + 3.7, C.seed + 61) + 0.1 * vnoise1(s / 190 + 1.3, C.seed + 62);
@@ -299,7 +361,7 @@ const Course = ((vn1, vn2, h2U) => {
       }
       // (that was the deal of the first mountain. It still runs, so that rng goes on drawing what it drew, but it is played only when
       // C.classic asks for that mountain's own order: the test scripts' way back to the mountain as it was delivered)
-      if (!C.classic) type = C.route && C.segs.length < ROUTE.length ? routeType() : deal();
+      if (!C.classic) type = C.route && C.segs.length < activeRoute.length ? routeType() : deal();
       if (C.forceType) type = C.forceType;
       lastTypes.push(type); if (lastTypes.length > 5) lastTypes.shift();
       const base = SEG_TYPES[type], p = {}, v = () => 0.85 + rng() * 0.3;
@@ -311,7 +373,7 @@ const Course = ((vn1, vn2, h2U) => {
       let len = C.segs.length === 0 ? 590 : SEG_PACE[type] * (27 + rng() * 6);       // about half a minute each
       if (LV && C.segs.length) len *= LV.pace;
       if (SK.pace !== 1 && C.segs.length) len *= SK.pace;
-      const st = C.route && C.segs.length < ROUTE.length ? ROUTE[C.segs.length] : null;
+      const st = C.route && C.segs.length < activeRoute.length ? activeRoute[C.segs.length] : null;
       const freeSt = (C.route && !st) ? (FREE_CURVE[type] || FREE_CURVE.bowl) : null;
       if (st) {
         if (st.sec && C.segs.length) len *= st.sec / 30;

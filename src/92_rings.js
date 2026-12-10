@@ -170,6 +170,23 @@ const Rings = (() => {
     [5120, 'landing', 19], [5312, 'apex', 20], [5437, 'apex', 20], [5562, 'apex', 21], [5687, 'apex', 21],
     [5812, 'apex', 22], [5937, 'apex', 22],
   ].map(([s, role, seg]) => ({ s, role, seg }));
+  // [car][P2 山2 天脊峰] alpine 流畅 cue 表。len/s0 节拍骨架与寒烟山同，38 行 s/seg 锚点一致（落地 1710/3400/5120、
+  // 跑道门、seg 边界、100-250 间距），但 role 按天脊峰自己的 ROUTE 与实测曲率峰重生成：400/950/1125/1995/2275/3863/5937
+  // 这 7 个原 apex 提示落在大半径 glade/ridge/rollers 段、±40m 内无发卡曲率峰，改为 straight（不硬凑 apex）；其余 23 apex
+  // 运行时仍吸附到本山实测峰。门数 38、漏门/判定半宽/六项常量不变；fork mainGateS 仍为 1710/3400/5120。
+  const CUES_TIANJI = [
+    [150, 'straight', 1], [400, 'straight', 2], [572, 'apex', 3], [717, 'apex', 3],
+    [850, 'apex', 4], [950, 'straight', 4], [1125, 'straight', 5], [1325, 'apex', 6], [1475, 'apex', 6],
+    [1710, 'landing', 7], [1865, 'apex', 8], [1995, 'straight', 8], [2125, 'apex', 8], [2275, 'straight', 9],
+    [2430, 'straight', 10], [2530, 'straight', 10], [2675, 'apex', 11], [2825, 'apex', 11],
+    [2988, 'apex', 12], [3163, 'apex', 12], [3400, 'landing', 13], [3575, 'apex', 14], [3725, 'apex', 14],
+    [3863, 'straight', 15], [3988, 'apex', 15], [4125, 'apex', 16], [4275, 'apex', 16],
+    [4420, 'straight', 17], [4580, 'straight', 17], [4725, 'apex', 18], [4875, 'apex', 18],
+    [5120, 'landing', 19], [5312, 'apex', 20], [5437, 'apex', 20], [5562, 'apex', 21], [5687, 'apex', 21],
+    [5812, 'apex', 22], [5937, 'straight', 22],
+  ].map(([s, role, seg]) => ({ s, role, seg }));
+  const CUE_REGISTRY = { hanyan: CAR_GATE_CUES, alpine: CUES_TIANJI };   // redrock(丹崖谷) 在山3 commit 注册
+  function activeCues() { return (typeof Course !== 'undefined' && Course.style && CUE_REGISTRY[Course.style]) || CAR_GATE_CUES; }
   // 最小曲率走线：在走廊 ±B 内求 Σ κ² 最小的路径（x = cx(s) + ux(s)，z = -s，s 单调），κ = x''/(1+x'²)^1.5。
   // 约束 B = 走廊半宽 − 0.15 − 0.5×门半宽（走廊里要留得下门）；极小的 λ 正则让直道回到中线。
   // 投影 SOR 求解（带约束的二次规划），斜率权重外层迭代 3 次。返回 { s0, ds, u:[x 向偏移] }
@@ -263,7 +280,7 @@ const Rings = (() => {
     const gates = [];
     const cueStats = { snapped: 0, authored: 0, downgraded: [], landing: 0, runway: 0, dev: [], minGap: null, maxGap: null, violations: [] };
     const usedPeak = new Set();
-    for (const cue of CAR_GATE_CUES) {
+    for (const cue of activeCues()) {
       let gate = null;
       if (cue.role === 'landing') { gate = mkGate(cue.s, 0, 'landing', 0); cueStats.landing++; cueStats.authored++; }
       else if (cue.role === 'straight') { gate = mkGate(cue.s, 0, 'straight', 0); cueStats.runway++; cueStats.authored++; }
