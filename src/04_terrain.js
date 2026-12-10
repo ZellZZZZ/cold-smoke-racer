@@ -288,11 +288,20 @@ const Terrain = (() => {
     return n;
   }
   // coarse levels first: the finer ones read them when they look toward the sun
+  // A single continuous frame can move the finest level at most ~8 target cells: the dt clamp is 50 ms and top speed is ~64 m/s
+  // (56 + nitro), i.e. 3.2 m = 6.4 cells of 0.5 m, quantized to at most 8. A jump larger than TELEPORT_CELLS is a real discontinuity
+  // (the skier/ car was set down or recentered after a crash, a free camera flew, a test stepped without drawing), not fast skiing.
+  // The old bar of 4 cells (=2 m on the finest level) was crossed by ordinary high-speed play on every slow frame: a throttled device
+  // produces a long real frame, dt is clamped to 50 ms, the window jumps ~6 cells, this flipped `later` off and the whole strip queue
+  // was drained + every level regenerated in that one frame (a 200-600 ms spike), which made the next frame equally slow and re-triggered
+  // the same path — the high-speed cliff. The deferred queue (pend + the 62-cell unseen margin) already covers continuous scrolls, so
+  // only a genuine teleport forces the synchronous "make it whole now" path.
+  const TELEPORT_CELLS = 12;
   T.update = function (camX, camZ, force) {
     let n = 0, later = sliceOn() && !force;
-    // a level about to move more than a scroll or two (the skier was set down somewhere else, a free camera flew off, a test skied without
-    // drawing) is made on the spot as it always was, and so is everything still owed: what is drawn next must be whole
-    if (later) for (const L of T.levels) if (L.valid) { target(L, camX, camZ); if (Math.abs(tgt[0] - L.cx) > 4 || Math.abs(tgt[1] - L.cz) > 4) { later = false; break; } }
+    // a level about to jump far more than one continuous frame can carry (the skier was set down somewhere else, a free camera flew
+    // off, a test skied without drawing) is made on the spot as it always was, and so is everything still owed: what is drawn next whole
+    if (later) for (const L of T.levels) if (L.valid) { target(L, camX, camZ); if (Math.abs(tgt[0] - L.cx) > TELEPORT_CELLS || Math.abs(tgt[1] - L.cz) > TELEPORT_CELLS) { later = false; break; } }
     if (!later && SQ.length) { if (force) dropQueue(); else n += runQueue(SQ.length); }
     for (let l = T.LEVELS - 1; l >= 0; l--) n += updateLevel(T.levels[l], camX, camZ, force, later);
     if (SQ.length) n += runQueue(Math.max(1, Math.ceil(SQ.length / 12)));

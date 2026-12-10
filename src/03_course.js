@@ -135,6 +135,8 @@ const Course = ((vn1, vn2, h2U) => {
     C.route = tv.route === 'b'; C.rclear = tv.rclear === 'b';
     C.jb = tv.jumps === 'b'; jrng = RNG((KEY ^ 0x51a7e3) + 977);
     planTo(4000);
+    // [perf] 远处 course chunk/规划的预热移到加载/换山路径（见 C.prefetchFar），避免高速滑雪时粗级地形条带在游戏帧里同步补生成。
+    if (C.prefetchFar) C.prefetchFar(16000);
     return C.seed;
   };
   C.reset = C.setSeed;
@@ -998,6 +1000,21 @@ const Course = ((vn1, vn2, h2U) => {
     out.s = s; return out;
   }
   C.at = at;
+
+  // [perf] 加载/换山时一次性把远处 course 数据预热好。运行时粗级裁剪面（L6/L7，cell 32/64 m）在滑雪头几百米就会滚到前方约
+  // 10 km 的新条带，而每个新 s 区间第一次取高度/密度/山形时，at()->chunk(ci) 会在主线程同步构建整个 2048 m chunk（tailAt/wallAt/
+  // paramsAt 数千次段查询），segAt 还会触发 planTo(s+3000) 补规划；这些集中在同一帧就是实测 200-750 ms 的尖峰（高速卡顿/worst 帧）。
+  // 提前在加载屏后、首滑前把 6000 m 赛道与最远粗级前视边缘（终点 s=6000 时约 15.7 km）所需的规划与 chunk 全部生成：纯提前执行同一段
+  // 确定性代码，rng/段/特征/chunk 数值与懒生成逐位一致，不改变赛道、门位、分叉、地形或画面，只是不在游戏帧里补生成。
+  C.prefetchFar = function (sFar) {
+    try {
+      const end = sFar + 3000;
+      if (planned < end) planTo(end);
+      const lastCi = Math.floor(sFar / CH);
+      for (let ci = 0; ci <= lastCi; ci++) chunk(ci);
+      return { planned, chunks: chunks.size, lastCi };
+    } catch (e) { return { err: String(e && e.message || e) }; }
+  };
 
   // the large shapes of the mountain away from the run: ridges, peaks and the walls of the valley (e = distance beyond the edge of the run)
   function relief(x, z, e, cell) {
