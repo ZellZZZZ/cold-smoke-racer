@@ -203,12 +203,30 @@ const Course = ((vn1, vn2, h2U) => {
   // island 仅为 authored 分隔描述，本阶段不接地形/渲染（不改 shader/美术）；实际选线/漏门判定/观感需浏览器，见 RG.forkCheck 与提交说明。
   const CAR_FORKS = [
     {
+      id: 'J1', seg: 6, startS: 1590, mergeAt: 1800,
+      island: { kind: 'openSnowBetweenJumpLanes', between: [['S', 'M'], ['M', 'L']], wired: false, note: 'jumpZones 三线跳台间开阔雪面；岛梁降级为门位+雪面暗示（不改地形/shader/美术），原因见 92_rings.js forkRuntime 注释' },
+      branches: [
+        { key: 'S', off: -15, w: 5.5, kind: 'rhythmAir', gates: [ { s: 1645, u: -12.5, role: 'branchGate' } ] },
+        { key: 'M', off: 0, w: 8.0, kind: 'flow', main: true, gates: [ { mainGateS: 1710, role: 'landing' } ] },
+        { key: 'L', off: 15, w: 7.4, kind: 'bigAir', gates: [ { s: 1640, u: 10, role: 'branchGate' } ] },
+      ],
+    },
+    {
       id: 'J2', seg: 12, startS: 3290, mergeAt: 3500,
       island: { kind: 'openSnowBetweenJumpLanes', between: [['S', 'M'], ['M', 'L']], wired: false, note: '既有 jumpZones 三线跳台间的开阔雪面；本阶段只 authored 数据，不做岛/梁地形与美术' },
       branches: [
         { key: 'S', off: -15, w: 5.5, kind: 'rhythmAir', gates: [ { s: 3345, u: -12.5, role: 'branchGate' } ] },
         { key: 'M', off: 0, w: 8.0, kind: 'flow', main: true, gates: [ { mainGateS: 3400, role: 'landing' } ] },
         { key: 'L', off: 15, w: 7.4, kind: 'bigAir', gates: [ { s: 3340, u: 10, role: 'branchGate' } ] },
+      ],
+    },
+    {
+      id: 'J3', seg: 18, startS: 4990, mergeAt: 5250,
+      island: { kind: 'openSnowBetweenJumpLanes', between: [['S', 'M'], ['M', 'L']], wired: false, note: 'jumpZones 三线跳台间开阔雪面；岛梁降级为门位+雪面暗示（不改地形/shader/美术），原因见 92_rings.js forkRuntime 注释' },
+      branches: [
+        { key: 'S', off: -15, w: 5.5, kind: 'rhythmAir', gates: [ { s: 5045, u: -12.5, role: 'branchGate' } ] },
+        { key: 'M', off: 0, w: 8.0, kind: 'flow', main: true, gates: [ { mainGateS: 5120, role: 'landing' } ] },
+        { key: 'L', off: 15, w: 7.4, kind: 'bigAir', gates: [ { s: 5040, u: 10, role: 'branchGate' } ] },
       ],
     },
   ];
