@@ -213,7 +213,9 @@ const Course = ((vn1, vn2, h2U) => {
   ];
   // [car][P2 山3 丹崖谷 redrock] 技术密集骨架：len/s0 与寒烟山同（6000m、四幕递增、J1/J2/J3 idx6/12/18、落地 1710/3400/5120），
   // 但 corridor/gully/steeps 发卡更密（原 glade 释放段 idx3/idx11 改 corridor），技术峰 wind↑、lam↓ → 弯半径更小，hwSet 15/16
-  // 窄档更多、bankK 更高，gully 保留 U 槽；rollers 跑道(4/9/16)、kickers(6/12/18)、短 ridge 缓冲(8/14) 保留为节拍谷与 M3 泄压。
+  // 窄档更多、bankK 更高，gully 保留 U 槽；rollers 跑道仅 idx4/idx9、kickers(6/12/18)、短 ridge 缓冲(8/14) 保留为节拍谷。
+  // 终盘地狱化：idx16 原 rollers 氮气跑道改 steeps 连续刹车（CUES_DANYA 4420/4580 同步 straight→apex），act3 后撤掉长释放谷，
+  // 低 T 窗 8→7（4500 谷消除）、M3 低窗间距 1250→1750；四幕峰仍严格递增、终点 10 最高，38 门/fork/主道判定不变。
   const ROUTE_DANYA = [
     { type: 'bowl',     len: 300, wind: 0.099, lam: 700, hwSet: 30, bankK: 0.48, kind: '起步跑道' },              // D1 0-300
     { type: 'ridge',    len: 200, wind: 0.280, lam: 340, hwSet: 18, bankK: 0.90, kind: '收紧山脊弯' },             // D2 300-500
@@ -231,7 +233,7 @@ const Course = ((vn1, vn2, h2U) => {
     { type: 'gully', U: 1, len: 300, wind: 0.760, lam: 270, hwSet: 16, bankK: 1.15, kind: '雪槽密集弯' },         // D14 3500-3800
     { type: 'ridge',    len: 250, wind: 0.161, lam: 250, hwSet: 22, bankK: 0.75, kind: '山脊缓冲' },               // D15 3800-4050 泄
     { type: 'corridor', len: 300, wind: 0.880, lam: 280, hwSet: 15, bankK: 1.84, kind: 'R42第三窄峰' },           // D16 4050-4350 幕3峰 窄15
-    { type: 'rollers',  len: 300, wind: 0.206, lam: 600, hwSet: 26, bankK: 0.39, kind: '起伏氮气跑道' },           // D17 4350-4650 谷
+    { type: 'steeps',   len: 300, wind: 0.66, lam: 250, hwSet: 16, bankK: 1.50, kind: '陡坡连续刹车（原跑道）' },  // D17 4350-4650 终盘地狱：act3 后氮气跑道改陡坡刹车，不释放
     { type: 'glade',    len: 300, wind: 0.380, lam: 300, hwSet: 20, bankK: 1.10, kind: '收紧林间释放' },          // D18 4650-4950 F（保留释放，略紧于寒烟）
     { type: 'kickers',  len: 300, wind: 0.209, lam: 500, hwSet: 26, bankK: 0.36, kind: 'J3跳台跑道' },            // D19 4950-5250 J3 谷
     { type: 'steeps',   len: 250, wind: 0.660, lam: 230, hwSet: 16, bankK: 1.50, kind: '陡坡发卡' },             // D20 5250-5500 终盘爬坡
