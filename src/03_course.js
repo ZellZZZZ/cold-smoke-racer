@@ -189,32 +189,39 @@ const Course = ((vn1, vn2, h2U) => {
   // [car][P2 山2 天脊峰 alpine] 高速流畅骨架：len/s0 与寒烟山同（6000m、四幕、J1/J2/J3 跳台站 idx6/12/18、落地 1710/3400/5120），
   // 但段型组成明显偏 rollers/ridge/glade/bowl（17/22），无 corridor 发卡林道、无 U gully 窄槽；wind 较寒烟/丹崖整体更低、lam 拉长 → 弯半径大、
   // 发卡少、hwSet 更宽（22-30，无 15 窄峰）、bankK 更低（≤1.05）。四幕峰值递增（高速大回旋/跳台，而非急刹发卡）。
-  // 2026-12 实测「全是直道」：初版 wind 过柔 meanT2.5（寒烟4.68/丹崖5.55）、s1500-2750 连5个低转向窗约1250m；只把弯道段（ridge/glade/steeps/波浪 rollers）
-  // wind 上调至14-36°，跳台/氮气直道 idx9(0.014)/bowl 谷不动。复测 meanT3.4、低窗集合对齐寒烟 [0,250,1000,1500,2250,3250,4500,5000]、最长连低500m、
-  // 四幕 4.8<5.4<5.6<6.9，38门/3叉/hwSet/bankK 不变；回退：将 ROUTE_TIANJI 这 15 个 wind 改回 git 上一版即可。
+  // 2026-12 两次真人试玩「直道还是太多、操作没大区别」：初版为高速流畅把 wind 压太低、lam 拉长（多段 len<lam，一个完整 S 弯都装不满，
+  // 首尾包络又各吃掉 25%）。d7b9254 抬过 15 个弯道 wind（meanT2.5->3.4、T<=2.5 低窗集合对齐寒烟），但 T<=2.5 阈值低于真人「要主动打方向/
+  // 漂移」的门槛——天脊峰 T3-5 的软峰窗在体感里仍是直道；3938dbd 关软肩自动回正只改变零输入/深肩被动 bot（none 43 回中是撞硬回中安全网的
+  // 伪差异，主动 lazy/drift 仅 8/5-7 且改前改后同量级），不触真人巡航负荷。改用 T<5 连续巡航段量（寒烟/丹崖峰段 6-10、谷 0.2-2.5 标定）：
+  // 改前 s0-2750 连 11 窗无强弯（最长巡航 2750m，24 窗仅 4 窗 >=5；寒烟最长 1000m、11-13 窗 >=5，丹崖 500m、15 窗）。
+  // 本次只调 peak/connector 的 wind+lam（lam 缩到 <=len 以装满持续弯、减长包络过渡）；谷（bowl/氮气 rollers4/9/16/跳台6/12/18/短缓冲8/14）
+  // 与 len/s0/段型/hwSet/bankK/门/叉/跳台一律不动。复测 meanT4.6、engaging 12/24、最长巡航 1000m（与寒烟同构的起步/跳台/氮气谷 + 终幕前
+  // 刻意释放），四幕 6.6<7.1<7.7<10；38 门 sn23/au15/viol6/down[]、落地 1710/3400/5120、J1/J2/J3 GREEN；仍无 corridor/gully/U、hw22-30
+  // 最宽、bankK<=1.05、开放 glade/ridge/steeps/rollers 高速大回旋而非丹崖窄发卡。headless 是粗二值 pilot，体感仍建议作者真机过一眼。
+  // 回退：git revert 本次提交，或按 git show HEAD~1:src/03_course.js 把 ROUTE_TIANJI 的 wind/lam 改回；纯数据、无 RNG/门位/分叉/结构迁移。
   const ROUTE_TIANJI = [
     { type: 'bowl',    len: 300, wind: 0.099, lam: 700, hwSet: 30, bankK: 0.48, kind: '开阔起步跑道' },          // T1 0-300
     { type: 'ridge',   len: 200, wind: 0.262, lam: 420, hwSet: 22, bankK: 0.70, kind: 'R200山脊流畅弯' },         // T2 300-500
-    { type: 'glade',   len: 300, wind: 0.419, lam: 360, hwSet: 24, bankK: 0.85, kind: 'R150林道高速弯' },        // T3 500-800（原发卡林道→长 glade 大回旋）
-    { type: 'glade',   len: 200, wind: 0.279, lam: 260, hwSet: 22, bankK: 0.80, kind: 'R180小林道摆' },          // T4 800-1000
+    { type: 'glade',   len: 300, wind: 0.576, lam: 310, hwSet: 24, bankK: 0.85, kind: 'R150林道高速弯' },        // T3 500-800（原发卡林道→长 glade 大回旋）
+    { type: 'glade',   len: 200, wind: 0.367, lam: 240, hwSet: 22, bankK: 0.80, kind: 'R180小林道摆' },          // T4 800-1000
     { type: 'rollers', len: 250, wind: 0.148, lam: 520, hwSet: 26, bankK: 0.40, kind: '起伏氮气跑道' },           // T5 1000-1250
-    { type: 'steeps',  len: 300, wind: 0.489, lam: 340, hwSet: 22, bankK: 0.95, kind: '开阔陡坡大回转' },          // T6 1250-1550 幕1（陡坡但大半径，非发卡）
+    { type: 'steeps',  len: 300, wind: 0.628, lam: 300, hwSet: 22, bankK: 0.95, kind: '开阔陡坡大回转' },          // T6 1250-1550 幕1（陡坡但大半径，非发卡）
     { type: 'kickers', len: 250, wind: 0.159, lam: 500, hwSet: 26, bankK: 0.36, kind: 'J1跳台跑道' },            // T7 1550-1800 J1
-    { type: 'glade',   len: 400, wind: 0.524, lam: 400, hwSet: 24, bankK: 0.80, kind: '长树林流畅道' },           // T8 1800-2200（原 U 雪槽→开阔 glade）
+    { type: 'glade',   len: 400, wind: 0.663, lam: 320, hwSet: 24, bankK: 0.80, kind: '长树林流畅道' },           // T8 1800-2200（原 U 雪槽→开阔 glade）
     { type: 'ridge',   len: 150, wind: 0.244, lam: 320, hwSet: 22, bankK: 0.70, kind: '山脊缓冲' },               // T9 2200-2350
     { type: 'rollers', len: 250, wind: 0.014, lam: 900, hwSet: 26, bankK: 0.39, kind: '直线峰速跑道' },            // T10 2350-2600
-    { type: 'ridge',   len: 300, wind: 0.576, lam: 380, hwSet: 22, bankK: 1.00, kind: '高山脊长回旋' },          // T11 2600-2900 幕2（原窄发卡→开阔山脊大弯）
-    { type: 'glade',   len: 350, wind: 0.489, lam: 400, hwSet: 22, bankK: 0.85, kind: '长弯漂移林' },             // T12 2900-3250
+    { type: 'ridge',   len: 300, wind: 0.750, lam: 320, hwSet: 22, bankK: 1.00, kind: '高山脊长回旋' },          // T11 2600-2900 幕2（原窄发卡→开阔山脊大弯）
+    { type: 'glade',   len: 350, wind: 0.559, lam: 350, hwSet: 22, bankK: 0.85, kind: '长弯漂移林' },             // T12 2900-3250
     { type: 'kickers', len: 250, wind: 0.194, lam: 500, hwSet: 26, bankK: 0.36, kind: 'J2跳台跑道' },             // T13 3250-3500 J2
-    { type: 'ridge',   len: 300, wind: 0.524, lam: 380, hwSet: 22, bankK: 0.95, kind: '山脊流畅回旋' },           // T14 3500-3800（原 U 雪槽→山脊）
+    { type: 'ridge',   len: 300, wind: 0.681, lam: 320, hwSet: 22, bankK: 0.95, kind: '山脊流畅回旋' },           // T14 3500-3800（原 U 雪槽→山脊）
     { type: 'ridge',   len: 250, wind: 0.262, lam: 300, hwSet: 22, bankK: 0.70, kind: '山脊缓冲' },               // T15 3800-4050
-    { type: 'glade',   len: 300, wind: 0.593, lam: 340, hwSet: 22, bankK: 1.00, kind: '林道高速长弯' },           // T16 4050-4350 幕3（原窄峰发卡→长 glade 回旋；风/λ 微调使幕3峰略高于幕2，仍 R~85 大半径）
+    { type: 'glade',   len: 300, wind: 0.750, lam: 300, hwSet: 22, bankK: 1.00, kind: '林道高速长弯' },           // T16 4050-4350 幕3（原窄峰发卡→长 glade 回旋）
     { type: 'rollers', len: 300, wind: 0.206, lam: 600, hwSet: 26, bankK: 0.39, kind: '起伏氮气跑道' },           // T17 4350-4650
     { type: 'glade',   len: 300, wind: 0.454, lam: 340, hwSet: 22, bankK: 0.85, kind: '流畅树林道' },             // T18 4650-4950
     { type: 'kickers', len: 300, wind: 0.209, lam: 500, hwSet: 26, bankK: 0.36, kind: 'J3跳台跑道' },            // T19 4950-5250 J3
-    { type: 'steeps',  len: 250, wind: 0.524, lam: 300, hwSet: 22, bankK: 1.00, kind: '开阔陡坡快弯' },           // T20 5250-5500
-    { type: 'rollers', len: 250, wind: 0.349, lam: 340, hwSet: 24, bankK: 0.60, kind: '起伏波浪道' },              // T21 5500-5750（原窄雪槽→流畅 rollers）
-    { type: 'ridge',   len: 250, wind: 0.628, lam: 320, hwSet: 22, bankK: 1.05, kind: '山脊终段高速回旋' },       // T22 5750-6000 终幕（原发卡冲线→高速山脊大回旋）
+    { type: 'steeps',  len: 250, wind: 0.663, lam: 260, hwSet: 22, bankK: 1.00, kind: '开阔陡坡快弯' },           // T20 5250-5500
+    { type: 'rollers', len: 250, wind: 0.524, lam: 270, hwSet: 24, bankK: 0.60, kind: '起伏波浪道' },              // T21 5500-5750（原窄雪槽→流畅 rollers）
+    { type: 'ridge',   len: 250, wind: 0.838, lam: 260, hwSet: 22, bankK: 1.05, kind: '山脊终段高速回旋' },       // T22 5750-6000 终幕（原发卡冲线→高速山脊大回旋）
   ];
   // [car][P2 山3 丹崖谷 redrock] 技术密集骨架：len/s0 与寒烟山同（6000m、四幕递增、J1/J2/J3 idx6/12/18、落地 1710/3400/5120），
   // 但 corridor/gully/steeps 发卡更密（原 glade 释放段 idx3/idx11 改 corridor），技术峰 wind↑、lam↓ → 弯半径更小，hwSet 15/16
