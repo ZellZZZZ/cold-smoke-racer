@@ -684,7 +684,11 @@
           const snowDecel = (2.6 + 4.8 * depthK) + (0.002 + 0.004 * depthK) * C.v * C.v;
           C.v = Math.max(0, C.v - snowDecel * h);
           C.vlat *= Math.max(0, 1 - (2.0 + 4.0 * depthK) * h);
-          C.yaw += dy * Math.min(1, (1.2 + 2.0 * depthK) * h);
+          // [car][天脊峰] 软肩不再免费把车头自动掰回赛道切线（滑雪物理 07_game 早已删掉同款隐形回正）：
+          // 天脊峰是高速宽缓山脊/雪道，此前松手或懒打方向也被这把回正 + 出界传送一路救回，玩家全程不用主动漂/打方向。
+          // 这里仅天脊峰(style alpine)关掉这份额外切线回正；车身对速度的自回正(yawBite/driftRecover)仍在，玩家主动打方向/漂移可救车；
+          // 不操作则继续宽出、深雪减速，最终照旧走硬出界/撞树/陷雪回中并 +2s（出界回中与漏门 +2s 罚时原样保留）。寒烟/丹崖(style 非 alpine)不变。
+          if (Course.style !== 'alpine') C.yaw += dy * Math.min(1, (1.2 + 2.0 * depthK) * h);
           if (typeof Game.shake === 'number') Game.shake = Math.max(Game.shake, (0.014 + 0.030 * depthK) * spdK);
           if (!wasWall && vOut > 1.0) C.wallImpactV = vOut;
           if (C.v > 4 && C._bankSprayT <= 0 && typeof Spray !== 'undefined' && Spray.slap && typeof App !== 'undefined') {
