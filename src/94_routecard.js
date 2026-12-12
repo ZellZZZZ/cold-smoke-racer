@@ -631,9 +631,11 @@ const RouteCard = self.RouteCard = (() => {
   function save() {
     const el = RCg.el, cv = el.querySelector('canvas'), e = RCg.hist[RCg.view], msg = el.querySelector('.msg');
     const name = '雪迹_' + (e && e.line ? e.line : '路线') + '_' + new Date(e ? e.date : Date.now()).toISOString().slice(0, 10) + '.png';
-    if (typeof XHS !== 'undefined' && XHS.on && XHS.saveShot) {          // inside 小红书: a download link does nothing there, so straight into the album
+    if (typeof XHS !== 'undefined' && XHS.on && XHS.commitShot) {          // 小红书: 卡片是已画好的 2D canvas，dataURL 同步可得；相册写入在本次「保存图片」点击手势内同步发起（无 await）
       msg.textContent = RC_W('正在存…');
-      XHS.saveShot(cv.toDataURL('image/jpeg', 0.92)).then(ok => { msg.textContent = RC_W(ok ? '已存到相册' : '没能存到相册，截图就好'); }, () => { msg.textContent = RC_W('没能存到相册，截图就好'); });
+      const p = XHS.commitShot(cv.toDataURL('image/jpeg', 0.92));
+      if (p && typeof p.then === 'function') p.then(() => { msg.textContent = RC_W('已存到相册'); }, () => { msg.textContent = RC_W('没能存到相册，截图就好'); });
+      else msg.textContent = RC_W('没能存到相册，截图就好');
       return;
     }
     try { cv.toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }, 'image/png'); }

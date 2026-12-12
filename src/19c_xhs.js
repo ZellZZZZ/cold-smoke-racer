@@ -17,6 +17,7 @@ const XHS = self.XHS = (() => {
   const T = s => I18N.t(s), EN = () => I18N.en();
   const KEY = 'coldsmoke.prefs';
   let mt = null, app = null, sec = null, navB = null, probes = null, info = null, infoAt = 0, asking = null;
+  let saveArmed = false, savePath = null, saveBtn = null, armT = null;
   const has = n => !!mt && typeof mt[n] === 'function';
   const code = e => (e && typeof e.errCode === 'number') ? e.errCode : (e && +e.errCode) || 0;
   try { const m = window.xhs && window.xhs.miniTool; if (m && typeof m === 'object') mt = m; } catch (e) { }
@@ -105,7 +106,14 @@ const XHS = self.XHS = (() => {
     navB = menu.querySelector('nav [data-sec="share"]'); sec = menu.querySelector('section[data-sec="share"]');
     if (navB && sec && (has('postNote') || has('saveImageToPhotosAlbum') || has('followAuthor'))) {
       navB.hidden = false;
-      sec.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const a = b.dataset.x; if (a === 'note') note(b); else if (a === 'save') photo(b); else if (a === 'follow') follow(b); if (e.detail) b.blur(); });
+      sec.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return; e.stopPropagation();
+        const a = b.dataset.x;
+        if (a === 'note') { disarmSave(true); note(b); }
+        else if (a === 'save') { if (saveArmed && saveBtn === b) commitMenuSave(b); else { disarmSave(false); photo(b); } }
+        else if (a === 'follow') { disarmSave(true); follow(b); }
+        if (e.detail) b.blur();
+      });
       I18N.on(() => { if (sec.classList.contains('on')) X.show(); });
     }
     X.layout();
@@ -123,6 +131,7 @@ const XHS = self.XHS = (() => {
   let followSt = 0, msg = null;
   X.show = function () {
     if (!sec) return;
+    disarmSave(false);
     sec.textContent = '';
     sec.appendChild(node('h4', null, T('SHARE · 分享')));
     const row = node('div', 'chips');
@@ -184,18 +193,57 @@ const XHS = self.XHS = (() => {
     catch (e) { const c = code(e); console.warn('postNote', e && e.errMsg, c); tell(c === 20002 ? '' : '没能打开发笔记'); }
     busy = false; b.disabled = false;
   }
-  async function photo(b) {
-    if (busy) return; busy = true; b.disabled = true; tell('正在截图…');
-    try { const f = await picture(); await mt.saveImageToPhotosAlbum({ filePath: f }); tell('已存到相册'); }
-    catch (e) { console.warn('saveImageToPhotosAlbum', e && e.errMsg, code(e)); tell('没能存到相册'); }
-    busy = false; b.disabled = false;
+  function disarmSave(restore) {
+    if (armT) { clearTimeout(armT); armT = null; }
+    const b = saveBtn;
+    saveArmed = false; savePath = null; saveBtn = null;
+    if (b) { b.disabled = false; if (restore) b.textContent = T('存到相册'); }
   }
-  // (拍照, 19d_photo.js: a picture taken in the photo mode, straight into the phone's album)
-  X.saveShot = async function (url) {
-    if (!has('writeTempFile') || !has('saveImageToPhotosAlbum')) return false;
-    try { const r = await mt.writeTempFile({ data: url }); await mt.saveImageToPhotosAlbum({ filePath: r && r.filePath }); return true; }
-    catch (e) { console.warn('saveShot', e && e.errMsg, code(e)); return false; }
+  // 第一次点「存到相册」：截图 + writeTempFile 预生成 filePath（picture 内），不写相册；按钮变确认态，第二次点击才在明确手势里同步保存。
+  async function photo(b) {
+    if (busy) return;
+    busy = true; b.disabled = true; tell('正在截图…');
+    let f = null;
+    try { f = await picture(); }
+    catch (e) { console.warn('picture', e && e.errMsg, code(e)); }
+    busy = false; b.disabled = false;
+    if (!f) { disarmSave(true); tell('没能生成图片'); return; }
+    savePath = f; saveBtn = b; saveArmed = true;
+    b.textContent = T('确认保存？');
+    tell('截图好了，再点一次「确认保存」存入相册');
+    if (armT) clearTimeout(armT);
+    armT = setTimeout(() => disarmSave(true), 10000);
+  }
+  // 第二次点击「确认保存」：filePath 已在第一次手势后备好，这里在 click 回调里同步写相册（commitShot 内无 await、非 async）。
+  function commitMenuSave() {
+    const path = savePath;
+    disarmSave(true);
+    if (!path) { tell('没能存到相册'); return; }
+    const p = X.commitShot(path);
+    if (p && typeof p.then === 'function') p.then(() => tell('已存到相册'), () => tell('没能存到相册'));
+    else tell('没能存到相册');
+  }
+  // 相册写入必须落在 click/tap 的同步调用里（平台 JS-MEDIA-001：await 之后再写判为无手势）。截图/落盘是异步的，拆两步：
+  // prepareShot 在第一次手势后只生成可保存的本地路径（writeTempFile，不写相册）；commitShot 在保存按钮的明确点击里同步写入。
+  let pendingShot = null;
+  X.prepareShot = async function (url) {
+    pendingShot = { dataUrl: url, filePath: null };
+    if (has('writeTempFile')) {
+      try { const r = await mt.writeTempFile({ data: url }); if (pendingShot && r && r.filePath) pendingShot.filePath = r.filePath; }
+      catch (e) { /* 落盘失败就用 dataUrl：saveImageToPhotosAlbum 的 filePath 也接受 data: base64 */ }
+    }
   };
+  // 由保存按钮的 click/tap 处理函数同步调用：本函数非 async、saveImageToPhotosAlbum 调用前无 await。
+  // directUrl 用于图片在点击时已同步可得的路径（路线卡 2D canvas）；不传则用 prepareShot 暂存的路径（拍照预览）。
+  X.commitShot = function (directUrl) {
+    if (!has('saveImageToPhotosAlbum')) return Promise.reject(new Error('saveImageToPhotosAlbum unavailable'));
+    let filePath = directUrl;
+    if (!filePath) { const p = pendingShot; if (!p) return Promise.reject(new Error('no prepared shot')); filePath = p.filePath || p.dataUrl; pendingShot = null; }
+    if (!filePath) return Promise.reject(new Error('no filePath'));
+    try { return mt.saveImageToPhotosAlbum({ filePath }); }
+    catch (e) { console.warn('saveImageToPhotosAlbum', e && e.errMsg, code(e)); return Promise.reject(e); }
+  };
+  X.clearShot = function () { pendingShot = null; };
   async function follow(b) {
     if (busy || followSt === 1) return; busy = true;
     try { const r = await mt.followAuthor(); followSt = r && typeof r.follow_status === 'number' ? r.follow_status : followSt; paintFollow(b); if (followSt === 1) tell('已关注，谢谢'); }
