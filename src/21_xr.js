@@ -79,7 +79,7 @@ const XR = (() => {
     /*native{*/if (self.COLD_SMOKE?.openSpace) { Sound.unlock(); self.COLD_SMOKE.openSpace(); return; }
     /*}native*/const gfx = App.gfx;
     // (drawn with WebGPU after all, the start-up question having been too slow to answer: start again on WebGL2; the player taps again)
-    if (!gfx || gfx.caps.backend !== 'webgl2') { const u = new URL(location.href); u.searchParams.set('backend', 'webgl2'); location.replace(u.href); return; }
+    /*web{*/if (!gfx || gfx.caps.backend !== 'webgl2') { const u = new URL(location.href); u.searchParams.set('backend', 'webgl2'); location.replace(u.href); return; }/*}web*/
     X.starting = true;
     try { Sound.unlock(); } catch (e) { }
     let s = null;

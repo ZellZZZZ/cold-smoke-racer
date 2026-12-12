@@ -353,11 +353,14 @@ App.gov = Gov;
 function gpuFellBack() { try { return sessionStorage.getItem('cs-backend') === 'webgl2'; } catch (e) { return false; } }
 function retryOnWebGL2(e) {
   if (!App.gfx || App.gfx.caps.backend !== 'webgpu' || QS.get('backend') || gpuFellBack()) return false;
+  /*web{*/
   console.warn('WebGPU could not build the game, starting again on WebGL2', e);
   try { sessionStorage.setItem('cs-backend', 'webgl2'); } catch (x) { }
   const q = new URLSearchParams(location.search); q.set('backend', 'webgl2');
   try { location.replace(location.pathname + '?' + q + location.hash); } catch (x) { location.reload(); }
   return true;
+  /*}web*/
+  return false;
 }
 function reportError(e) {
   console.error(e && e.message ? e.message : e); if (e && e.vs) console.log(e.vs.slice(0, 20000)); if (e && e.fs) console.log(e.fs.slice(0, 20000));
