@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1080, initial-scale=1">
+<title>雪迹 · 赛车 图标</title>
+<style>
+  /* 1080×1080 图标。无文字：红车 + 雪松林道作为小尺寸下仍可辨认的图形主体。
+     素材 raw-drive2.png 为 1920×1080；下面把源矩形 [600,320,720,720]
+     以 1.5× 映射到 1080²（left=-600*1.5, top=-320*1.5, 渲染尺寸 2880×1620）。
+     该矩形避开了顶部“冲出赛道”提示条(y<281)、左上/右上 HUD(y<135)
+     以及左下角速度(x<140)、右下落差(x>1815)。 */
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #05080d; }
+  .icon { position: relative; width: 1080px; height: 1080px; overflow: hidden; background: #05080d; }
+  .icon img {
+    position: absolute; left: -900px; top: -480px;
+    width: 2880px; height: 1620px; max-width: none; display: block;
+    user-select: none; -webkit-user-drag: none;
+  }
+</style>
+</head>
+<body>
+  <div class="icon">
+    <img src="../store-assets/raw-drive2.png" alt="雪迹 · 赛车：红色跑车全速速降于雪松林道">
+  </div>
+</body>
+</html>

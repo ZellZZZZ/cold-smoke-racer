@@ -6,3 +6,11 @@ Thumbs.db
 snow-racer-single.html
 .commandcode/
 dist-xhs/
+
+# 工作区/工具产生的临时物，不入库
+.playwright-mcp/
+.workbuddy/
+scratch/
+
+# 小红书素材中间件（截图/图标原图，可由 docs/xhs-art/*.html 重出，成品已单独交付）
+docs/store-assets/
