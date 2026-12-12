@@ -204,3 +204,75 @@
 6. 缺失工具链 `tools/build-xhs.js`、`tools/fetch-xhs-fonts.js`、`tools/check-native.js`、`xhs/fonts`、`data/` 能否从上游正式工作区取回；取不回则按 `zip-artifact-spec.md` + 本规划 §3 重建最小 XHS 构建。
 
 > 交付提醒（`SKILL.md` 强制）：任何候选 zip 都需先在**创服平台模拟器**完整验证，再分别用 **Android 真机与 iOS 真机**扫码验证同一产物；普通浏览器直接打开的结果不作为小工具功能/兼容性/验收依据。本轮仅规划与新增本文档，未改代码、未打包、未 commit。
+
+---
+
+## 6. 对「先做最小合规包试部署」提议的裁决与门控顺序（2026-12-12 同日追加）
+
+> 本节针对另一位执行者提出的下一步——「先按 zip-artifact-spec 重建 `tools/build-xhs.js`，做一个只满足 ①index.html+外置经典 app.js 满足 CSP、②禁用 API grep 清零、③zip 根结构正确 的最小包；体积先不压、车模按现状内联；拿这个包去创服后台传一次看能否过部署，过了再谈减面和画质」——给出书面裁决。**本节为追加规划，仍未改任何 `src/`、构建脚本或代码，未打包、未 commit。** 与 §3 步骤 0–7、§4.2/§4.3、§5 结论一致，只记录同意/反对、门控判定与失败去向，不重复全部论证。
+
+### 6.1 裁决：方向对一半；「三件事 + 车模内联 + 过部署再谈」这个具体做法反对
+
+**同意的直觉**：尽早用一次真实上传 / 在线文档换本地给不了的外部答案（U1 车模交付、U2 类目资质、U3 体积口径）；在 go/no-go 未明前不投几何减面、WebP、字体子集等优化。①CSP 外置经典脚本、③zip 根结构、以及大部分 ②禁用 API 清理（Worker/WebSocket/clipboard/fullscreen/DeviceOrientation/外链字体等）本就是任何 XHS 包都要做的，做了不浪费（见 §6.4）。`tools/` 整个缺失（`package.json` 的 `build:xhs`/`check`/`start`/`motion` 分别指向不存在的 `tools/build-xhs.js`、`check-native.js`、`serve.js`、`motion/run.js`；`xhs/`、`data/`、`node_modules/` 也缺），重建独立 XHS 产物线本就是 §3 步骤 1 的既定项。
+
+**反对把「只满足三件事、车模按现状内联、传一次看能不能过部署、过了再谈减面画质」当成合规探针**，三条理由：
+
+1. **它不是「最小合规包」，车模内联是已知违规，不是可暂存的中性选择。** 现状由 `pack_single.mjs` 把 `assets/car2.glb` gzip-9 后转成单条 `data:model/gltf-binary;base64,...`（base64 文本约 7.6MiB、base64 解码为 5.68MiB gzip、运行时 atob→`DecompressionStream`/fflate gunzip→`GLB.parse`，最终还原 9.82MiB GLB）。这同时踩 `zip-artifact-spec.md` §3「静态资源不得转成长 Base64 塞进源码」、§6 自检「单条 Base64 解码后 ≤1MiB」、`performance-budget.md` 与 `offline-h5-performance/asset-size.md`「不要用运行时解压、大 Base64 或全量同步解析把成本挪到启动阶段」。§4.3 已修正 `XHS-PLAN.md` §1.3/§2「内联正好合规」的乐观判断：它是**可运行的权宜/例外**，不是规范推荐路径，更不能称「合规」。
+
+2. **这个实验混了变量，而且恰好不验最大的未知 U1；②grep 清零与车模交付是同一个决定，不能「车模先不管」。** 车模有两条互斥加载路径（`src/08_skier.js` `carTry()`，约 1690–1719 行）：`CAR.url` 是 `data:` URI 时走正则取 base64→`atob`（1706）→按 gzip 魔数 `0x1f8b`（1710）`unzipTo`（`DecompressionStream`→fflate，1676–1688）→`GLB.parse`，**不调用 fetch**；否则 `GLB.load`（1716）→ 全仓唯一的网络 `fetch(`（`src/01b_glb.js:458`）加载外置 `assets/car2.glb`。于是：
+   - 车模按现状内联时运行时确实无 fetch，grep 清零可靠删掉/门控 `01b_glb.js:458` 外置分支做到——但这既保留违规大 base64，又**完全没测** `.glb` 后缀 / 包内本地 fetch / `miniTool.readFile` / 平台托管（U1，§4.2-1）哪条通。「部署过了」只说明服务端体积门与可能的 CSP 接受了内联包，不证明合规外置车模可行，反而容易把例外当放行、带着 1MiB 违规与低端机 atob+gunzip+9.82MiB 解析的启动/内存峰值发版。
+   - 若要验合规外置车模（U1 的 A 路径），就必须**保留**一条包内二进制加载（同源本地 `fetch('./assets/car2.glb')` 或 `miniTool.readFile`），而通用「fetch grep 清零」会把它当网络请求误删；本地同源 fetch 是否被容器 `connect-src` 允许、`readFile` 能否读安装包根（现文档只写 `userDataPath`），正是 U1 未裁决项。所以「先把②绝对清零、车模以后再说」不是车模中立的稳定目标。
+   - 注意 grep 要按**调用模式**（`fetch(`、`new Worker` 等）扫产物：裸 `fetch` 在 `src` 里还有约 30 处是 WebGPU 纹理采样类型字符串（`textures:{ tH:'fetch', ... }`、`sampleType`），不是网络调用，朴素 `grep fetch` 会误伤渲染器、违反六项玩法/渲染不退化约束。
+
+3. **「过部署」是最弱的一道门，「过了再谈减面和画质」认错了触发信号。** 创服后台/模拟器「部署成功」主要证明上传校验与容器能加载，**不等于** Android+iOS 真机同包可玩、六项玩法不退化、车模解码/内存/冷启动可接受（§3 步骤 7、`SKILL.md` 强制：普通浏览器直跑不算验收），也**不等于过审或类目资质通过**——版号/软著等资质常在**提审/发布**环节才卡，开发版部署可能根本不触发（§4.2-5、`XHS-PLAN.md` P0-3）。几何减面也不只是「画质」：它是低端安卓运行时内存/解析白屏峰值与 zip 十进制余量的主杠杆（§2.3 P1）；但其投入时机应由 **U1 裁决 + U2 资质 go + 真机冷启动/内存数据**共同触发，而不是服务端一句「部署成功」就默认不需要、或盲目提前做。
+
+**本地 audit 的 PASS 不能给该提议背书。** `docs/xhs-spec/scripts/audit_artifact.mjs` 对 zip **只查文件大小**（`ZIP_LIMIT=10*1024*1024` 硬 ERROR、2MiB 推荐 WARN），对解压目录只查 HTML/CSS/JS/JSON 单文件 >2MiB、合计 >5MiB 的 WARN；**不查** index.html 是否在 zip 根、后缀白名单、内联 `<script>`、base64 体积或禁用 API（脚本末尾 NOTE 自述 "checks zip size only; artifact contents must be audited before packaging"）。实测 9,397,627 字节（8.96MiB）那个 zip 的「PASS + 一条 2MiB WARN」仅表示体积落在 2–10MiB；若它是直接把 `snow-racer-single.html` 压进去，根目录是 `snow-racer-single.html` 而非 `index.html`、且整游戏在一个 inline `<script>` 里，audit 照样 PASS，真实容器却会「页面渲染但 JS 不执行」。这条 PASS 与「三件事是否完成 / 是否可部署」无关。
+
+### 6.2 建议的执行顺序：门控 0–4，每步写清通过 / 失败 / 去向
+
+> 总原则：外部能回答的 go/no-go（U1/U2/U3）用最便宜的探针先换，不要先重建完整工具链再一次性上传混变量的 9MB 包；「做了不浪费」的结构改造可与探针并行，但车模最终交付、减面、提审分别等对应裁决。区分两类上传：**开发版/模拟器上传是低风险可逆探针；正式提审/发布是外部可见、较难撤销的动作，必须 owner 明确放行，不在「传一次看部署」范围内。**
+
+- **门控 0｜在线文档 + 授权会话的书面 go/no-go（不改代码，最先做；令牌有时效）。** 用已打通的 redapp CLI 1.0.6（scope=`base_info,skill_publish`；访问令牌 2026-12-12 13:00 到期、刷新令牌到 2027-06）先刷新/重新授权，拉取在线小工具文档（`miniapp-sandbox.xiaohongshu.com/minitool/doc`，在线契约优先于本地 2026-10-30 冻结基线），逐项核对 §5 清单：后缀白名单是否含模型/二进制/音视频；包内同源本地 fetch 与 `miniTool.readFile`（能否读安装包根还是仅 `userDataPath`）；平台资源托管 §2.7/9.53.3+；zip 真实口径（10MB 十进制 vs 10MiB）与服务端是否强校验根 index.html/内联/base64；游戏/竞速类目资质（版号/软著）与小工具是否开放该类目；能力/权限追加是否随新版本提审。
+  - **通过**：一页带文档出处的 go/no-go；文档沉默项明确标「必须探针」。
+  - **失败/分支**：若 U2 类目资质是当前无法满足的硬阻断 → **停止 XHS-zip 产品线投入**，评估「小红书小程序」或 web 备选（`XHS-PLAN.md` P0-3，工作量显著更大）；zip 专属打包改造会作废（但 `src/` 玩法、web 构建、禁用 API/ES2017 清理作为通用 web 卫生仍可留），所以 U2 必须在重建 `tools/build-xhs.js` 之前先有结论。仅 U1 车模未定则继续，车模保持「探针/开发回退」，不做发布赌。
+
+- **门控 1｜最小合法空壳包探部署、校验器与资质阶段（极便宜，隔离流水线 + U2/U3）。** 做一个 <100KB 的合法 zip：根 `index.html`（完整骨架、viewport-fit、`lang="zh-CN"`、charset）+ 一个外置经典 `app.js`（无 inline/module/import、零禁用 token、无大资源），上传到创服后台/模拟器的**开发版**（**不提审**）。观察服务端真实返回：是否要求根 index.html、报不报后缀/CSP/体积、类目资质在开发上传还是提审才要求、体积口径。
+  - **通过**：开发版部署到模拟器、无结构/CSP 报错，类目/资质路径与所需材料和阶段明确（开发不要求，或提审要求已知）。
+  - **失败/去向**：按服务端原始错误分流——结构/CSP 错 → 直接喂给门控 3 的模板/构建修复；资质硬卡 → U2 no-go，走门控 0 分支；体积/口径提示 → 实证 U3。**不得把「开发部署成功」解读为可提审或资质通过。**
+
+- **门控 2｜车模交付定向探针（U1，单变量；原提议跳过的关键实验）。** 第二个极小 zip，唯一变量是二进制交付：放一个很小的合法 `test.glb`（或 `.bin`），`app.js` 在屏幕上依次尝试并渲染成败：(a) 同源包内 `fetch('./assets/test.glb')→arrayBuffer`（**该探针故意含本地 `fetch(` token，是诊断包、不是可发布的 grep 零包**——目的正是区分「联网 fetch 禁止」与「包内同源本地读取」，测容器 CSP 是否放行）；(b) 若被拦，`window.xhs.miniTool.readFile` 读包内路径（确认其根是安装目录还是仅 `userDataPath`）；(c) 平台托管 §2.7 若适用。同时看上传校验是**服务端后缀拒绝**还是仅运行时拦截。
+  - **通过/裁决**：上传接受后缀 **且** 模拟器/真机至少一端能加载字节，三条交付形态中恰好一条被端到端确认。据此定车模：走该外部形态，构建期减面（§2.3 P1，保留节点名/层级、`steering_wheel` 与 `CAR_EXHAUSTS` 尾焰锚点、CC BY 4.0 署名），去掉 gzip+base64+atob+gunzip 与不再需要的 fflate。
+  - **失败/去向**：后缀被拒且本地 fetch/readFile/托管都不通——**不改后缀、不拆 base64、不运行时拼接**（规范明确禁止）。完全离线合规的剩余路径只有：平台**明确书面接受**的白名单文本/数据形态（`.json`/`.js` 受「小型数据、非大型数据库」与 2MiB/5MiB 文本 WARN 约束，大体积几何文本化通常更大更慢，需平台确认而非自行改名），或**程序化简模/去掉精细车模**（视觉与 owner 拍板；六项玩法、车辆物理、三山/计时赛不退化）。减面**不解决 `.glb` 不在白名单**，只在外部二进制形态已允许时同时降体积/内存。裁决回写 §4.2-1/§4.3。
+
+- **门控 3｜重建 XHS 构建与合规产物（「不浪费」的核心工程，可与门控 0–2 并行；仅车模最终分支等门控 2）。** 从上游 `huiskylabs/cold-smoke` 正式工作区取回 `tools/build-xhs.js`（及 `fetch-xhs-fonts.js`/`check-native.js`，若上游有），或按 §3 步骤 1–6 新建**独立 XHS 产物线** `dist-xhs/`；**不动**现有可用的 `build.js`/`pack_single.mjs` web/单文件线。内容：完整根 `index.html`；把 `template.html` 底部 inline 游戏脚本与字体 IIFE 移到外置经典 `app.js`（无 module/import/export/top-level await），删除 `template.html:713/715` 等 Google Fonts 联网加载器、走系统字体回退；三张 vista jpg 以 `assets/` 相对路径外置（`16_vista.js`/`16c_tianji_depth.js` 本就 `new Image(); img.src='assets/...'`，只是 XHS 构建不要跑 `pack_single` 的 base64 内联）；esbuild 加 `--target=es2017`（或 chrome61）+ 少量局部 API fallback；按 `device-capabilities.md` §6 对**产物 `app.js`** 清理/门控 Worker/importScripts、直接 DeviceOrientation、requestFullscreen/锁屏、WebSocket/EventSource/WebRTC、clipboard/execCommand、`a[download]`/blob/`target=_blank`/window.open、eval/new Function/WebAssembly、geolocation 等，以及 `01b_glb.js:458` 的**外部 URL fetch 分支**——但**保留** `08_skier.js` `carTry()` 的 data-URI atob+`DecompressionStream`/fflate 解码作为门控 2 裁决前的开发/回退，不盲删共享加载器、不改任何玩法数值。排行榜按 §1.5 决定构建期包含或排除 `19b_rank.js`（未授权/未内测运行时本就 `off()` 降级），表单、代码、审核保持一致。
+  - **通过（全部针对 `dist-xhs`，不是 src）**：(1) `unzip -l` 顶层直接是 `index.html`、不多套目录、仅白名单后缀、无 node_modules/map/dev.html/single.html/`.squeeze.tmp.js`；(2) `audit_artifact.mjs` 对目录与最终 zip 均无 ERROR（zip ≤10MiB；>2MiB WARN 记录为「游戏代码、非数据库」，并清楚 audit 不证明 CSP/base64/API 合规）；(3) 对 `dist-xhs/app.js` 跑官方禁用清单（按调用模式，避开 WebGPU `'fetch'` 字符串误报）grep **零命中**，且无 http(s) 外链、无 inline script/onclick/javascript:、全经典脚本、引用资源都在包内；(4) 创服模拟器 + **Android 与 iOS 真机同一 zip**：冷启动/失败兜底、WebGL2 与降级、纯触屏多点触控、安全区/宿主避让、陀螺仪失败回退触摸、三山各一局、**六项玩法逐项不回归**、拍照→存相册/发笔记、（若含）排行榜 1005/10003/低版本/无 `window.xhs` 降级、断网核心可玩。
+  - **失败/去向**：grep 零命中必须以删坏车模解码或玩法为代价 → 停下，区分「网络/禁用 fetch」与「包内本地读取」，只门控外部 URL 分支、保留 atob/平台允许的本地形态；真机「渲染但 JS 不执行」→ 经典脚本/相对路径/CSP 问题，修入口与 `<script src>`；车模解码失败或低端机冷启动/内存/白屏不达标 → 用真机数据触发 P1 减面 + P2 WebP + 资源外置（而非提前盲做），重打包重验；服务端体积口径与本地 MiB 不同 → 以门控 1/在线文档的 U3 实证为准，响应是减面/外置而非加资源。
+
+- **门控 4｜提审/发布（外部可见，需明确放行）。** U2 资质路径明确、门控 2 车模形态落地、门控 3 模拟器与双真机全绿、表单/代码/审核一致（排行榜+头像昵称成对勾选或构建期排除 `19b`；相册 scope；不勾 AI）后才进入提审。正式提审/发布是较难撤销、他人可见的动作，不在「传一次看部署」授权范围内，需 owner 单独确认。
+
+### 6.3 车模「规范自相矛盾」缺口怎么处理（回答原问题 3）
+
+**先验证，不拿内联赌发布，也不改交付形式去规避。** 所谓矛盾本质是**冻结基线不完整**而非逻辑死结：§2 后缀白名单无 `.glb/.bin/模型/音视频`，但 §3 CSP 表、`device-capabilities.md`、`asset-size.md`、`asset-delivery.md` 又承认媒体/模型并要求「先核对容器允许的来源及后缀」「托管不扩大后缀、联网或 CSP 权限」，规范自身把裁决指向在线文档 + 创服后台 + 真机（zip §6「获取在线文档」、§4.2-1）。因此：
+
+- **不用内联赌发布**：现状 gzip+base64+atob+fflate 是可运行的开发/回退（`.js` 后缀合法、经典脚本、无 fetch/WASM、fflate 纯 JS），但不是「正好合规」（§4.3），带 1MiB 红线、运行时 gunzip 与低端机峰值；若要作为提审例外，必须是平台明确接受 / 提审说明在案的**例外**，不是静默赌审核扫不出来。
+- **不改成规避形态**：不改后缀（`.glb→.json/.js`）、不把一条大 base64 拆成多条 <1MiB 运行时拼接、不把几何大数组塞进 `.json/.js` 冒充小型数据——这些被 `performance-budget.md`、`asset-size.md`、zip §6 明确禁止，且文本化几何通常更大更慢。
+- **先做门控 2 小探针拿干净裁决**；外部二进制（包内本地 fetch / readFile / 托管）都不通时，合规兜底只有平台书面认可的形态，或程序化简模/去精细车模（owner/视觉拍板，玩法与物理不动）。减面解决体积/内存，不解决后缀白名单，别把两件事混成「减面就合规」。
+
+### 6.4 三件未定前哪些先做、哪些必须等（回答原问题 4）
+
+**可先做、做了不浪费**（任何 XHS 包都需要，且多为可复用 web 卫生；唯一作废场景是门控 0 的 U2 no-go 后整体转原生小程序，故 U2 要最先裁）：
+
+- 重建 `tools/build-xhs.js` 与独立 `dist-xhs/` 产物线，不碰可用的 `build.js`/`pack_single.mjs`；
+- 根 `index.html` 完整骨架 + 外置经典 `app.js` + 删除 Google Fonts 联网加载器（系统字体回退）；
+- 三张 vista jpg 作为包内 `assets/` 独立文件（代码已支持，仅 XHS 构建跳过 base64 内联）；
+- esbuild `--target=es2017`/chrome61 与局部 API fallback；
+- 与车模无关的禁用 API 清理（Worker/WebSocket/clipboard/fullscreen/DeviceOrientation/外链等）；车模保留 atob/fflate 回退，外部 fetch 分支留待门控 2；
+- zip 根结构/白名单/排除垃圾的打包纪律，以及「audit（仅体积）+ 对产物 grep 零 + 资源引用核对」的可重复本地自检。
+
+**必须等裁决**：
+
+- 车模最终交付形态、几何减面、vista WebP、字体子集等重优化——等门控 2（U1）与门控 3 真机内存/冷启动数据；减面不解决后缀。
+- 排行榜/头像昵称勾选与 `19b_rank.js` 构建期去留、相册/陀螺仪 scope 声明——等内测/资质与后台映射答复（运行时 `off()`/特性检测降级已就位，不阻塞包体）。
+- 正式提审/发布——等 U2 资质 + 车模裁决 + 双真机通过，且需 owner 明确放行。
+
+**U3（10MB 十进制 vs 10MiB）其实不阻塞**：当前实测 zip 9,397,627 B = 8.96 MiB = 9.40 十进制 MB，既小于审计硬门禁 10 MiB（10,485,760 B，余量约 1.09 MiB），也小于上传控件字面 10MB（10,000,000 B，十进制余量约 0.57–0.6MB）。audit 脚本硬编码 MiB 且只查体积；服务端真实口径仍以门控 1/在线文档为准，但拿到反证前现有包两种解释都过，工程不必停等，只需在车模/减面落地前不新增大资源、保留约 0.6MB 十进制余量。
