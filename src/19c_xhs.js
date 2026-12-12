@@ -110,7 +110,18 @@ const XHS = self.XHS = (() => {
         const b = e.target.closest('button'); if (!b) return; e.stopPropagation();
         const a = b.dataset.x;
         if (a === 'note') { disarmSave(true); note(b); }
-        else if (a === 'save') { if (saveArmed && saveBtn === b) commitMenuSave(b); else { disarmSave(false); photo(b); } }
+        else if (a === 'save') {
+          if (saveArmed && saveBtn === b) {
+            const path = savePath;
+            disarmSave(true);
+            if (path) {
+              try {
+                const r = mt.saveImageToPhotosAlbum({ filePath: path });
+                if (r && typeof r.then === 'function') r.then(() => tell('已存到相册'), () => tell('没能存到相册'));
+              } catch (err) { console.warn('saveImageToPhotosAlbum', err && err.errMsg, code(err)); tell('没能存到相册'); }
+            } else tell('没能存到相册');
+          } else { disarmSave(false); photo(b); }
+        }
         else if (a === 'follow') { disarmSave(true); follow(b); }
         if (e.detail) b.blur();
       });
@@ -214,36 +225,6 @@ const XHS = self.XHS = (() => {
     if (armT) clearTimeout(armT);
     armT = setTimeout(() => disarmSave(true), 10000);
   }
-  // 第二次点击「确认保存」：filePath 已在第一次手势后备好，这里在 click 回调里同步写相册（commitShot 内无 await、非 async）。
-  function commitMenuSave() {
-    const path = savePath;
-    disarmSave(true);
-    if (!path) { tell('没能存到相册'); return; }
-    const p = X.commitShot(path);
-    if (p && typeof p.then === 'function') p.then(() => tell('已存到相册'), () => tell('没能存到相册'));
-    else tell('没能存到相册');
-  }
-  // 相册写入必须落在 click/tap 的同步调用里（平台 JS-MEDIA-001：await 之后再写判为无手势）。截图/落盘是异步的，拆两步：
-  // prepareShot 在第一次手势后只生成可保存的本地路径（writeTempFile，不写相册）；commitShot 在保存按钮的明确点击里同步写入。
-  let pendingShot = null;
-  X.prepareShot = async function (url) {
-    pendingShot = { dataUrl: url, filePath: null };
-    if (has('writeTempFile')) {
-      try { const r = await mt.writeTempFile({ data: url }); if (pendingShot && r && r.filePath) pendingShot.filePath = r.filePath; }
-      catch (e) { /* 落盘失败就用 dataUrl：saveImageToPhotosAlbum 的 filePath 也接受 data: base64 */ }
-    }
-  };
-  // 由保存按钮的 click/tap 处理函数同步调用：本函数非 async、saveImageToPhotosAlbum 调用前无 await。
-  // directUrl 用于图片在点击时已同步可得的路径（路线卡 2D canvas）；不传则用 prepareShot 暂存的路径（拍照预览）。
-  X.commitShot = function (directUrl) {
-    if (!has('saveImageToPhotosAlbum')) return Promise.reject(new Error('saveImageToPhotosAlbum unavailable'));
-    let filePath = directUrl;
-    if (!filePath) { const p = pendingShot; if (!p) return Promise.reject(new Error('no prepared shot')); filePath = p.filePath || p.dataUrl; pendingShot = null; }
-    if (!filePath) return Promise.reject(new Error('no filePath'));
-    try { return mt.saveImageToPhotosAlbum({ filePath }); }
-    catch (e) { console.warn('saveImageToPhotosAlbum', e && e.errMsg, code(e)); return Promise.reject(e); }
-  };
-  X.clearShot = function () { pendingShot = null; };
   async function follow(b) {
     if (busy || followSt === 1) return; busy = true;
     try { const r = await mt.followAuthor(); followSt = r && typeof r.follow_status === 'number' ? r.follow_status : followSt; paintFollow(b); if (followSt === 1) tell('已关注，谢谢'); }

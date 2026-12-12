@@ -174,9 +174,8 @@ const Photo = self.Photo = (() => {
     el.flash.classList.remove('on'); void el.flash.offsetWidth; el.flash.classList.add('on');
     P.shots++;
     const name = fileName();
-    if (typeof XHS !== 'undefined' && XHS.on && XHS.prepareShot) {          // 小红书: WebGL 截图要等下一帧（异步），先暂存并弹预览卡；由卡上「保存到相册」按钮在第二次明确手势里同步写入
+    if (typeof XHS !== 'undefined' && XHS.on) {          // 小红书: 截图 dataURL 同步暂存到 shot 并弹预览卡；点「保存到相册」时在该点击手势内直接写相册（saveImageToPhotosAlbum 接受 data: base64）
       url = cv.toDataURL('image/jpeg', 0.92);
-      XHS.prepareShot(url);
       busy = false;
       el.img.src = url;
       el.card.classList.add('on'); el.card.setAttribute('aria-hidden', 'false');
@@ -208,7 +207,6 @@ const Photo = self.Photo = (() => {
   function closeShot() {
     if (!el) return; el.card.classList.remove('on'); el.card.setAttribute('aria-hidden', 'true');
     if (shot) { const u = shot.u; if (u) setTimeout(() => URL.revokeObjectURL(u), 1000); shot = null; el.img.removeAttribute('src'); }
-    if (typeof XHS !== 'undefined' && XHS.on && XHS.clearShot) XHS.clearShot();
   }
   async function saveShot() {
     if (!shot) return; const { b, name } = shot;
@@ -224,16 +222,6 @@ const Photo = self.Photo = (() => {
       if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); closeShot(); tell('已保存'); return; }
     } catch (e) { if (e && e.name === 'AbortError') return; console.warn('share', e); }
     download(b, name); closeShot(); tell('已保存', name);
-  }
-  // 保存按钮点击：小红书写相册必须在这个手势里同步发起（commitShot 内无 await）；web 仍走原来的异步分享/下载。
-  function onSaveTap() {
-    if (typeof XHS !== 'undefined' && XHS.on && XHS.commitShot) {
-      const p = XHS.commitShot();
-      if (p && typeof p.then === 'function') p.then(() => { closeShot(); tell('已存到相册'); }, () => tell('没能存到相册'));
-      else tell('没能存到相册');
-      return;
-    }
-    saveShot();
   }
   function tell(k, v) { el.tk.textContent = T(k); el.tv.textContent = v || ''; el.toast.classList.add('on'); toastT = 2.6; }
 
@@ -309,7 +297,21 @@ const Photo = self.Photo = (() => {
       card: $('ph-card'), img: $('ph-img'), save: $('ph-save'), again: $('ph-again') };
     const tap = (b, fn) => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); fn(); if (e.detail) b.blur(); });
     tap(el.shut, P.snap); tap(el.back, P.exit); tap(el.hide, () => showWords(false)); tap(el.reset, reset);
-    tap(el.save, onSaveTap); tap(el.again, closeShot);
+    el.save.addEventListener('click', e => {
+      e.preventDefault(); e.stopPropagation();
+      if (typeof XHS !== 'undefined' && XHS.on) {          // 小红书: 写相册必须在这个点击手势里同步发起；dataUrl 在拍照完成时已暂存到 shot，无需 await/中间函数
+        const s = shot;
+        const tool = window.xhs && window.xhs.miniTool;
+        if (s && s.dataUrl && tool && typeof tool.saveImageToPhotosAlbum === 'function') {
+          try {
+            const r = tool.saveImageToPhotosAlbum({ filePath: s.dataUrl });
+            if (r && typeof r.then === 'function') r.then(() => { closeShot(); tell('已存到相册'); }, () => tell('没能存到相册'));
+          } catch (err) { console.warn('saveImageToPhotosAlbum', err && err.errMsg); tell('没能存到相册'); }
+        } else tell('没能存到相册');
+      } else saveShot();
+      if (e.detail) el.save.blur();
+    });
+    tap(el.again, closeShot);
     holdBtn(el.up, 1); holdBtn(el.dn, -1);
     el.surf.addEventListener('pointerdown', down); el.surf.addEventListener('pointermove', move);
     el.surf.addEventListener('pointerup', up); el.surf.addEventListener('pointercancel', up);
