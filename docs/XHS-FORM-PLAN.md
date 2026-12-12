@@ -276,3 +276,62 @@
 - 正式提审/发布——等 U2 资质 + 车模裁决 + 双真机通过，且需 owner 明确放行。
 
 **U3（10MB 十进制 vs 10MiB）其实不阻塞**：当前实测 zip 9,397,627 B = 8.96 MiB = 9.40 十进制 MB，既小于审计硬门禁 10 MiB（10,485,760 B，余量约 1.09 MiB），也小于上传控件字面 10MB（10,000,000 B，十进制余量约 0.57–0.6MB）。audit 脚本硬编码 MiB 且只查体积；服务端真实口径仍以门控 1/在线文档为准，但拿到反证前现有包两种解释都过，工程不必停等，只需在车模/减面落地前不新增大资源、保留约 0.6MB 十进制余量。
+
+---
+
+## 7. 官方原文（2026-12-11 在线版）+ 随包 Skill 1.11.1 逐条核对，S2/U1 重排（2026-12-12 追加）
+
+> 证据源：`docs/xhs-official/minitool-doc.txt`（去标签纯文本，行号以该文件为准；表格已与 `minitool-doc.html` 1170–1210 核对一致）、`docs/xhs-spec/`（minitool-zip-builder **1.11.1**，`skill-package.json`；冻结快照 2026-10-30，见文首）。本节只追加、不改前文；若 §4.2/§6.2/§6.3 的「待平台裁决」措辞与本节引用的 2026-12-11 原文有出入，以原文为准并在此直接修正。
+
+### 7.1 五个缺口：逐条原文 + 结论
+
+**1) 包内文件类型是闭合白名单，没有模型/二进制容器后缀。**
+- 在线 420：「小工具包内**仅支持**以下文件类型：」；425–444 行仅 `.html` / `.css` / `.js` / `.png .jpg .jpeg .gif .webp .svg` / `.mp3 .m4a .aac .wav .mp4` / `.woff .woff2` / `.json`（HTML 1181–1208 同表）。**无 `.glb/.gltf/.bin/.ktx2/.wasm/.gz`。**
+- 在线白名单**含音视频**（437–438「音视频资源，可随小工具 ZIP 包上传，通过包内路径引用」）。Skill `zip-artifact-spec.md` §2 表（73–80）漏列音视频行（只有 html/css/js/图/字体/json 六行），但其 CSP 表（`:94`）、自检（`:184`）、`device-capabilities.md:32` 仍允许媒体打包。**以在线原文为准：音视频允许；两版都没有模型后缀。** 这修正 §4.2-1「白名单没有…音视频」可能被读成音视频也禁——在线原文明确允许 `.mp3/.mp4` 等，缺的只是模型/二进制容器。
+- Skill `offline-h5-performance/graphics.md:3`：「小工具 ZIP 白名单**未开放常见模型和纹理压缩容器后缀，也不开放 WASM**。」`asset-delivery.md:10`：「托管策略**不扩大后缀、联网或 CSP 权限**。」在线 480：「资源文件类型仍须符合 §2.6，页面仍不能直接访问外部服务或 CDN。」§2.7 的 `assets/` 外移只面向白名单图片/字体/媒体（488、2558）；把 `.glb` 放进 `assets/` 既不合法也不会被平台外移（`oss.md:11` 同义）。
+- 审计脚本**不强制后缀白名单**：`audit_artifact.mjs:12,39` 只对 `.html/.css/.js/.json` 计体积，非文本（含 `.glb`）在目录审计被静默跳过；`:57-59` zip 审计只查 zip 字节，`:59` NOTE 自述「checks zip size only; artifact contents must be audited before packaging」。`audit_artifact.py:15,26,53-60,94` 同。audit PASS ≠ 后缀/CSP/base64 合规（与 §6.1-3 一致，补行号）。
+- 改后缀/内容伪装被点名：`performance-budget.md:43`「不要通过**改后缀**或运行时解压字符串来隐藏大数据」；在线 2296「文件类型按实际内容检查，不只看扩展名或声明的 MIME，不自动修改 type」（保存图片语境，表明按内容校验姿态）。
+
+**2) fetch / XHR：在线禁的是「对外联网」，同源包内 fetch 既未明文许可也未明文禁止；Skill 取最严「不使用 fetch」。**
+- 在线 2388–2392（§4.2 网络请求行）：「fetch / XMLHttpRequest、加载外部图片/字体/媒体等网页**对外联网请求**。资源须完整放入上传包；§2.7 的资源外移与取回由平台和容器处理，**不开放页面直连 CDN**」；FAQ 2478–2480：「网页不能通过 fetch、XMLHttpRequest 等方式请求**外部服务**，线上资源也不能直接加载。页面、脚本、图片、字体和静态数据必须完整放入上传包……页面仍使用**同源路径**，不能直连 CDN。」；§2.6 361–364：「小工具页面不能直接访问外网……所有静态资源须完整放入上传包；下表"包内资源"按小工具**同源路径**引用……另按类型额外允许 `data:` / `blob:` 等内存来源。」表内同源加载示例都是 `<script>/<img>/<audio>/@font-face` 标签（370–412），**没有 fetch 数据行**；2441/2452 纹理「以同源路径加载」指 Image/纹理路径。
+- Skill 更保守且**不区分同源**：`asset-size.md:14`「小工具方案**不使用 `fetch` / `XMLHttpRequest`**」；`device-capabilities.md:70` 把 fetch/XHR 整体列入不可用行为（替代：「所有资源打包在内，改本地相对引用」），`:119` 扫描清单 `fetch(` 必删；`zip-artifact-spec.md:105`「外部 CDN 一律加载不到，所有资源全部打包进小工具」。
+- 唯一真实文本沉默点：白名单 `.json`（443–444「部分小工具需要读取本地配置数据」）除 fetch/XHR 外没有明显的运行时读取机制，而实际 CSP `connect-src` 未公开（CSP 由容器统管，`zip-artifact-spec.md:161` 禁自建 `<meta>`）。但**它不解锁车模**：`.glb/.bin` 非白名单，没有合法的同源二进制 URL；GLTFLoader/`GLB.load` 的 arraybuffer fetch（`src/01b_glb.js:458`）正是 Skill 要求删除的 token。结论：不能把车模建立在「同源 fetch 二进制可用」上；不依赖 fetch 的字节入口是内存数据（JS 字符串 / ArrayBuffer / `data:`）→ 已有 `GLB.parse`。
+
+**3) readFile 作用域：持久工作区 `userDataPath`，不是安装包目录；包路径从不返回。**
+- 在线 1135–1137：「文件和二进制数据使用文件系统保存。持久目录根路径由 `launchOptions.miniToolEnv.userDataPath` 提供；**请只在该路径后拼接相对路径，不要硬编码、解析或改写端上返回的文件句柄**。」；readFile 1155–1157「读取一个文件分片，返回 `{ data, bytesRead, eof }`」；1199「需要文件字节时才使用 readFile」；1201 usr 是本地工作区，卸载/清数据/包清理后可能丢。`js-api.md:61,240,247,272-273` 同义；文件系统 9.49+（在线 1131–1133）。
+- 原文**没有**「readFile 禁止读安装目录」的否定句，但可寻址根唯一是 `userDataPath`，只读安装目录的绝对路径从不提供，也没有「包 → usr」拷贝 API。进入 usr 的字节只能来自 `writeFile/appendFile`（JS 已持有数据）、`saveFile`（临时文件移入）、`writeTempFile`（base64→临时路径，FAQ 2493–2495）或用户选择器——而选择器**仅图片/视频**（在线 2467「文件选择仅支持图片和视频，无论 accept 如何设置，此限制不可更改」；`device-capabilities.md:31`），选不到 `.glb`。故 readFile 不是包内车模交付通道；猜安装路径去 readFile 正是 1137 禁止的硬编码/解析句柄。文档未列能力不受支持（在线 2515–2517）。
+
+**4) 运行时解压（fflate/gunzip）：在线能力清单无明文许可、也无明文禁止；Skill 有明文性能反对。**
+- 在线全文无 fflate/gzip/inflate 运行时 API 或许可；「解压」仅见于 Skill 下载/安装（184）与构建期/解压后体积检查（2552、2562）。容器硬禁的是 `eval/new Function`（2394–2395）、WASM（2397–2398；Draco/Basis/KTX2 等 WASM 解码库 2443–2444、`graphics.md:3`）、外网与受限 Worker。纯 JS、无 eval/WASM 的内存解压在 CSP 层面未被点名禁止。
+- 但随包 Skill（口令要求 AI 遵循的执行/审计规范，在线 183–185、2523）明文不鼓励：`asset-size.md:14`「**不要用运行时解压、大 Base64 或全量同步解析把成本挪到启动阶段**」；`performance-budget.md:43`「不要通过改后缀或**运行时解压字符串来隐藏大数据**，这只会把开销推迟到运行时」；`:25` 单条 Base64 解码 >1MiB「必须改成独立包内文件」、>100KiB 提示风险；`zip-artifact-spec.md:104,205` 同义。现有 gzip+base64+atob+`DecompressionStream`/fflate（`08_skier.js:1704-1714`）是**可运行开发/回退，不是「正好合规」**（维持 §4.3 修正；并补一层：在线清单本身未禁运行时解压，禁令来自 Skill 性能规范，两者层级不同）。
+
+**5) Worker：在线 2026-12-11 已条件开放 classic Dedicated Worker（9.53+）；Skill 1.11.1 仍一概移除，存在版本差。**
+- 在线 §2.8 538–539：「最低支持客户端 9.53。**仅支持 Dedicated Worker（`new Worker()`），不支持 SharedWorker 和 Service Worker**。」；544/385「仅支持上传包内的 **classic `.js`** 脚本。module Worker、外部 URL、`blob:`/`data:` 和运行时生成的临时脚本不可用」；547 每页最多 1 个、超出抛 QuotaExceededError、`terminate()` 释放；550 CSP 同容器、禁网络/动态执行/WASM、依赖预打包、禁追加脚本或子 Worker；553 隐藏 30s 回收、到期仍隐藏时新建抛 SecurityError、返回需重建；2446–2447 OffscreenCanvas+Worker 离屏渲染需 9.53+ 且目标内核支持，Android 产物仍须兼容 Chrome/WebView 61 + ES2017；2449–2450 SharedArrayBuffer 🔴；2361–2362 同。
+- Skill 1.11.1（2026-10-30 冻结）仍写 `device-capabilities.md:55`「Web Worker、SharedWorker、Service Worker……移除，逻辑放主线程」、`:92` OffscreenCanvas+Worker 🔴、`:126` 扫描 `new Worker(`、`zip-artifact-spec.md:189` 自检「未使用……Worker」；Skill 内 9.53.3 只对应赞赏/关闭挽留/§2.7 托管（`js-api.md:37-38,411`、`asset-delivery.md:3`），未含 §2.8 Worker。按 Skill 自身优先级条款 `device-capabilities.md:6`「文档明确支持时必须优先使用」，在线明文条件开放应优先；但本地 grep/audit 在 Skill 更新前仍会标 `new Worker(`。**对车模：Worker 非交付必需**；离屏渲染在 Chrome61/内核门槛下不现实，纯解压/解析 Worker 也不消除 `asset-size.md:14` 反对的解压成本与 30s 回收/重建复杂度，不建议为车模引入。
+
+### 7.2 S2（极小 test.glb 探针）裁决：取消
+
+- 原门控 2（§6.2）想用一个极小 `test.glb/.bin` 探针包一次验 (a) 同源包内 fetch、(b) readFile 包内路径、(c) §2.7 托管、(d) 服务端后缀校验。2026-12-11 原文 + Skill 已把**规范层**结论定死：后缀不开放（420、`graphics.md:3`）、托管不扩权（480、`asset-delivery.md:10`）、readFile 根仅 `userDataPath` 且无包路径/拷贝/选择器（1135–1137、2467）、fetch 对外禁用且 Skill 口径不使用（2388–2392、`asset-size.md:14`、`device-capabilities.md:70,119`）。
+- 再传故意携带 `.glb`（非白名单后缀）+ 本地 `fetch(` token 的诊断包，验的是「上传校验/运行时有没有漏拦」，**不是「是否允许」**；即使某客户端绿了，也是未文档化的实现容忍路径，不能作为可发布/可依赖形态，还会在官方上传管线留下故意违规记录；readFile 臂没有合法路径可试（猜路径违反 1137）。**故 S2 作为 U1 门控取消。** 门控 1 的合法空壳部署探针可保留（验 U2/U3/校验器），但不夹带已知违规文件。
+- 唯一残留真实模糊是「同源 fetch 白名单 `.json` 是否被 `connect-src` 放行」（7.1-2），它不解锁车模、Skill 又要求不使用 fetch；若要用**完全合规**的极小包（白名单 `.json` + 同源 fetch/XHR，无违规后缀）满足经验确认可以做，但对 U1 结论无影响、优先级低。车模真实验证改为合规内存路径在门控 3/双真机做（§3 步骤 7），不是 S2。
+
+### 7.3 U1 车模交付重排：原文约束下的可行形态、代价、推荐
+
+**资产复核**（`assets/car2.glb` 与 `dist/assets/car2.glb` 一致）：10,302,232 B = **9.825 MiB**；glTF 2.0、generator glTF-Transform v4.5.1；51 mesh / 58 node / 153 accessor / 52 bufferView / 17 材质 / 1 个无 uri 内嵌 BIN（10,260,748 B）；**无 images/textures 键、无 Draco/KTX2/meshopt/extensions**（首次解析报 `images=1` 是 PowerShell `@($null).Count` 把 null 包成 1 的误报，已用 JSON `Contains` 复核为 False；§2.2「无内嵌贴图、无 Draco」正确）。材质为 Leather_red / Taillight_Glass / plastic_gray / metal_gray / Projector_Glass / Turn_Signal_LED 等因子/PBR 材质，**无贴图可抽**，体积几乎全是几何（约 30 万级顶点）。现有零依赖加载器 `src/01b_glb.js` 已有内存入口 `GLB.parse(arrayBuffer)`（`:6` 注释、`:341-455`），网络 fetch 仅 `GLB.load` 一处（`:457-461`，fetch 在 `:458`）；`08_skier.js` `carTry()`（1690–1719）已有 data: base64→atob→（gzip 魔数 `0x1f8b` 时 `unzipTo`/DecompressionStream/fflate，否则直接）`GLB.parse` 的**无 fetch 分支**。
+
+**形态 A（推荐目标）：构建期瘦身 + 经典分片内嵌 + 内存 parse；不 fetch / readFile / 运行时解压 / WASM / Worker。**
+- 做法：Node 构建期用 glTF-Transform/gltfpack/meshoptimizer 减面/weld/量化，输出**普通未压缩 GLB**（禁用 Draco/meshopt/KTX2 运行时解码——WASM 禁，2397–2398、2443–2444、`graphics.md:3`；若用 `KHR_mesh_quantization` 纯整数属性 + decode matrix，需在自研 `01b_glb.js` 补反量化，或构建期直接输出精简未量化 GLB）；删未用 UV/节点/材质，目标二进制 **base64 解码后 ≤1MiB**（`performance-budget.md:25` 硬线；现 9.825MiB 约 10 倍差距，§2.3 P1 的 35–45% 估计仍有 2–3MB，需更激进减面/量化，并以一次构建 spike 实测可达体积）。保留节点名/层级、`steering_wheel` 与 `CAR_EXHAUSTS` 锚点坐标系、CC BY 4.0 署名（`08_skier.js:1447-1450,1721-1729`）。精简 GLB 以 base64 放**延迟加载的经典 `.js` 分片**（非入口；官方 §7.3 2583–2604 给了包内经典异步分片 / webpack jsonp 模式，同源外链 classic script 允许，370–373；不得 module/blob/data 脚本或 eval），运行时 atob→`GLB.parse`（走 1712–1713 非 gzip 分支），首屏后/进比赛时再加载。
+- 代价：体积——车模 zip 条目从 deflate 5.68MiB 降到目标 <1MiB，整包远离 10MiB、靠近 2MiB 建议线；画质——减面/量化/去 UV 有可见损失，近景拍照与光滑车身、尾管/方向盘锚点需真机对比验收；工作量——中高（构建优化脚本、可能的解析器量化支持、延迟分片接线、重建缺失的 `tools/build-xhs.js` XHS 产物线，§3 步骤 1/门控 3）。风险——①≤1MiB 与可接受画质可能冲突，而 >1MiB 时规范给的「必须改成独立包内文件」（`performance-budget.md:25`）对模型**无合法后缀可落**，这是规范未闭合的真缺口，只能靠进一步瘦身/简模或平台书面例外；②base64-in-.js 仍在 >100KiB 风险与 `asset-size.md:14`「大 Base64、启动成本」边缘，用延迟分片 + 非首屏解析回应并在提审说明记录，**不能称其为规范推荐的独立文件路径**；③动态分片必须同源经典脚本，不碰 blob/data/module；④真机 WebGL2/性能未实测（引擎是 WebGPU+WebGL2 双后端，`01_gfx.js:1-2,140,316`，容器走 WebGL2，Chrome/WebView 61 含 WebGL2；车模 parse 与后端无关）。
+
+**形态 B（现状，仅开发回退 / 书面例外）：gzip+base64+atob+fflate/DecompressionStream**（`08_skier.js:1704-1714`）。在线清单未明文禁运行时解压，但 Skill `asset-size.md:14`、`performance-budget.md:43,25` 明确反对大 base64 + 运行时解压/藏体积；现解码 gzip 5.68MiB 远超 1MiB。Worker 解压受 §2.8 有条件允许但 Skill 1.11.1 仍扫 `new Worker(`（版本差），且不消除解压成本/后缀问题，OffscreenCanvas 渲染在 Chrome61 不现实。**不作 U1 目标**；A 落地与双真机验证前保留为开发回退，不盲删共享加载器。
+
+**形态 C（外部二进制通道：包内同源 fetch / readFile / §2.7 托管 / 改后缀）**：按 7.1-2/3/4 与在线 480、2296、`asset-delivery.md:10`、`performance-budget.md:43`，当前原文下均非合规交付形态；S2 取消（7.2）。同源 fetch 白名单 `.json` 的 CSP 沉默不解锁模型。若未来平台**书面**开放模型后缀/同源二进制读取或给例外再重启，属门控 0/4 平台裁决，不自行探针或改名。
+
+**形态 D（合规兜底，owner/美术拍板）：程序化简模**（代码生成几何、无二进制）**或白名单图片精灵 / Canvas 2D**（`performance-budget.md:121`：核心不依赖 3D 时默认 DOM/CSS/Canvas2D）；玩法/物理/三山/计时赛不退化，替换 `08_skier` 车模装配与尾焰/方向盘锚点；若仍派生自法拉利资产保留 CC BY 署名。体积/风险最低，视觉与装配工作量变化最大；A 的体积/画质或例外谈不拢时启用（§6.2 门控 2 失败去向、§6.3 已列）。
+
+**推荐**：以 **A** 为目标，但先做一次构建期减面/量化 spike，证明能到 ≤1MiB 且锚点/画质可接受；**B** 仅作开发回退保留；不做 C 与 S2 二进制探针；**D** 为兜底。减面解决体积/内存，**不解决后缀白名单**——不要混成「减面就合规」（维持 §6.3）。
+
+### 7.4 改写口令是否影响方案
+
+- 在线 12：「创作或改写小工具时，请先复制小工具上传页提供的完整改写口令，交给 AI 助手按口令执行。」；182–185：「完整复制当前口令并发送给工作区内的 AI 助手。AI 助手须按口令下载对应版本 Skill、解压到指定目录、读取 SKILL.md，再对当前产物进行校验、修复和打包……**本能力清单用于解释容器边界，不能代替上传页口令，也不要沿用手工保存的旧口令**。」；FAQ 2461–2463「不要只把本页能力清单当作改写提示词」；2523「出码和打包时使用上传页口令加载当前版本 Skill」。
+- 口令是**流程/版本钉住机制**，不扩大后缀、不开放 fetch/readFile/托管或改变 Worker 条件，故**不改变 7.1–7.3 的技术结论与 U1 形态排序**。但它是官方规定的出包/提审前置：本地 Skill 为 1.11.1 / 2026-10-30，在线原文更新 2026-12-11，已见至少两处版本差（Worker：Skill 一概移除 vs 在线 §2.8 9.53+ 条件开放；音视频：Skill `zip-artifact-spec.md` §2 表漏列 vs 在线 437–438 明确允许）。实际打包/提审前，需由有上传页登录态的人去创服上传页「第一步」复制**当前**口令（我无法代取），跑一遍当前 Skill 拉新审计/检查清单；旧口令与旧 Skill 快照不要沿用。在那之前，技术裁决以本节引用的 2026-12-11 在线原文 + 本地 22 份规范为准，Skill 更严或滞后处已逐条标注。
