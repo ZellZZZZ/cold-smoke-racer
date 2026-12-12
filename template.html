@@ -1,6 +1,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>雪迹 · 雪山赛车 Cold Smoke</title>
+<title>雪迹 · 赛车 Cold Smoke</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 :root {
@@ -45,14 +45,14 @@ body { background: var(--ink); color: var(--snow); overflow: hidden; overscroll-
 
 /* ---- wordmark, shared by the loading and the title page */
 .mark { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.mark .cn { font-family: var(--f-song); font-weight: 700; font-size: clamp(46px, 15vmin, 84px); line-height: 1; letter-spacing: .42em; margin-right: -.42em; text-shadow: 0 2px 30px rgba(5, 8, 13, .35); }
+.mark .cn { font-family: var(--f-song); font-weight: 700; font-size: clamp(30px, 8.8vmin, 56px); line-height: 1; letter-spacing: .16em; margin-right: -.16em; white-space: nowrap; text-shadow: 0 2px 30px rgba(5, 8, 13, .35); }
 .mark .rule { width: 26px; height: 1px; background: var(--sun); margin: clamp(14px, 4vmin, 22px) 0 clamp(12px, 3.4vmin, 18px); }
 .mark .en { font-family: var(--f-lat); font-weight: 400; font-size: clamp(10px, 2.9vmin, 13px); letter-spacing: .62em; margin-right: -.62em; color: rgba(244, 247, 251, .88); text-shadow: 0 1px 12px rgba(5, 8, 13, .55); }
 #load .mark .en { color: var(--dim); text-shadow: none; }
 
 /* ---- loading */
 #load { display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--ink); }
-#load .mark .cn { font-size: clamp(38px, 12vmin, 64px); text-shadow: none; }
+#load .mark .cn { font-size: clamp(26px, 7.4vmin, 46px); text-shadow: none; }
 #load .bar { width: min(calc(var(--cw) * .46), 190px); height: 1px; background: var(--hair); margin-top: clamp(34px, 9vmin, 52px); overflow: hidden; }
 #load .bar i { display: block; height: 100%; background: var(--sun); transform-origin: 0 50%; transform: scaleX(0); transition: transform .5s cubic-bezier(.2, .6, .2, 1); }
 #load .stage { margin-top: 14px; height: 16px; font-size: 11px; letter-spacing: .5em; margin-right: -.5em; color: var(--faint); }
@@ -385,7 +385,7 @@ body { background: var(--ink); color: var(--snow); overflow: hidden; overscroll-
 /* ---- wide (a browser window, a phone on its side): the way it is meant to be seen */
 #app.wide #title { align-items: flex-start; justify-content: center; gap: clamp(18px, calc(var(--ch) * .07), 58px); padding: var(--gt) var(--gr) calc(var(--gb) + var(--ch) * .07) var(--col); }
 #app.wide #title .mark { align-items: flex-start; text-align: left; }
-#app.wide .mark .cn { font-size: clamp(44px, 13.5vmin, 132px); }
+#app.wide .mark .cn { font-size: clamp(40px, 10.2vmin, 92px); }
 #app.wide #title .mark .rule { width: clamp(26px, 4vmin, 44px); margin: clamp(12px, 3.6vmin, 34px) 0 clamp(11px, 3.2vmin, 30px); }
 #app.wide #title .mark .en { font-size: clamp(10px, 2.3vmin, 19px); }
 #app.wide #title .tag { margin-top: clamp(13px, 3.6vmin, 34px); font-size: clamp(13px, 2.7vmin, 23px); }
@@ -588,12 +588,12 @@ body { background: var(--ink); color: var(--snow); overflow: hidden; overscroll-
   <div id="cut"></div>
   <div id="shade"></div>
   <section id="load" class="layer on" aria-live="polite">
-    <div class="mark"><div class="cn">雪迹</div><div class="rule"></div><div class="en">COLD SMOKE</div></div>
+    <div class="mark"><div class="cn">雪迹 · 赛车</div><div class="rule"></div><div class="en">COLD SMOKE</div></div>
     <div class="bar"><i id="load-fill"></i></div>
     <div class="stage" id="load-stage">醒来</div>
   </section>
   <section id="title" class="layer">
-    <header class="mark"><div class="cn">雪迹</div><div class="rule"></div><div class="en">COLD SMOKE</div><p class="tag">一台车，一座雪山，全速速降</p></header>
+    <header class="mark"><div class="cn">雪迹 · 赛车</div><div class="rule"></div><div class="en">COLD SMOKE</div><p class="tag">一台车，一座雪山，全速速降</p></header>
     <footer class="cta">
       <div class="act"><button id="go" type="button">自由试驾</button><div class="more" id="more"><button type="button" data-sec="mt"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 15.5l5-8 3 4.5 2-3 5 6.5z"/></svg>选山</button><button type="button" class="dev-only" data-sec="sky"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/></svg>场景</button><button type="button" id="mpgo" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="6" r="2.2"/><circle cx="13.5" cy="7.5" r="2"/><path d="M3 16.5c.6-3 2.2-4.6 4-4.6s3.4 1.6 4 4.6M10.5 16.5c.5-2.4 1.7-3.6 3-3.6s2.5 1.2 3 3.6"/></svg>联机竞速</button><button type="button" data-sec="view"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="6" width="11" height="9" rx="2"/><path d="M13.5 9l4-2.2v7.4l-4-2.2"/></svg>镜头</button><button type="button" class="dev-only" data-daily="1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 15.5l5-8 3 4.5 2-3 5 6.5z"/><circle cx="14.5" cy="4.5" r="1.6"/></svg>今日之山</button><button type="button" data-sec="keys"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="5.5" width="15" height="9" rx="2"/><path d="M5.5 8.5h1M9.5 8.5h1M13.5 8.5h1M6.5 11.5h7"/></svg>驾驶说明</button><button type="button" id="xr" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 8.2c0-1.5 1.2-2.7 2.7-2.7h9.6c1.5 0 2.7 1.2 2.7 2.7v2.6c0 1.9-1.5 3.4-3.4 3.4h-1.4c-.9 0-1.6-.5-2-1.3l-.2-.4c-.2-.4-.7-.4-.9 0l-.2.4c-.4.8-1.1 1.3-2 1.3H5.9c-1.9 0-3.4-1.5-3.4-3.4z"/></svg>沉浸模式</button></div></div>
       <p class="how" id="how">← → 或 A D 转向 · ↑ 或 W 油门 · ↓ 或 S 刹车 · 空格 手刹</p>
